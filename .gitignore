@@ -1,0 +1,12 @@
+.DS_Store
+.build/
+DerivedData/
+dist/
+xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.ipa
+*.pkg
+*.app/
+*.mobileprovision
+*.p12
+.env*
