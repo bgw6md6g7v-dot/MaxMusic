@@ -41,6 +41,14 @@ final class LocalPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var position: TimeInterval { player?.currentTime ?? 0 }
     var duration: TimeInterval { player?.duration ?? 0 }
 
+    func matchingTracks(_ query: String) -> [LocalTrack] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return tracks }
+        return tracks.filter {
+            $0.title.range(of: term, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) != nil
+        }
+    }
+
     func add(_ urls: [URL]) {
         var known = Set(tracks.map(\.url))
         let additions = urls.filter(\.isFileURL).map(\.standardizedFileURL).filter { known.insert($0).inserted }

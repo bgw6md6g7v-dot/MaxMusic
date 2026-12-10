@@ -6,7 +6,7 @@ MaxMusic est un lecteur audio natif pour Mac, iPhone et iPad. Importez vos piste
 
 | Plateforme | Fonctions de cette version |
 | --- | --- |
-| Mac | Import de fichiers audio, lecture locale, file persistante, répétition et export d’extraits M4A. |
+| Mac | Import de fichiers audio, recherche de titres locaux, file persistante, répétition et export d’extraits M4A. |
 | iPhone et iPad | Import, playlists, découpe avec conservation de l’original, écoute hors connexion et recherche dans les catalogues compatibles. SoundShare permet l’écoute entre appareils compatibles à proximité. |
 
 ## Construire

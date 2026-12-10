@@ -5,6 +5,7 @@ MaxMusic lit vos fichiers audio dans une fenêtre native. Ajoutez vos fichiers �
 ## Utiliser le lecteur
 
 - Ouvrez MaxMusic et choisissez **Ajouter des fichiers audio…** ou appuyez sur `⌘O`.
+- Saisissez un nom dans **Rechercher un titre** pour filtrer les fichiers audio déjà ajoutés. La recherche préserve l’ordre de lecture et les titres homonymes.
 - Sélectionnez un titre pour le lire. Utilisez le curseur pour modifier la position.
 - Dans le menu d’un titre, choisissez **Exporter un extrait…**. Indiquez le début et la fin en secondes, puis sélectionnez un nouveau fichier de destination.
 
@@ -28,4 +29,4 @@ L’archive ARM64 apparaît dans `dist/`. Le script applique une signature local
 - `MaxMusicLocalApp.swift` contient la fenêtre SwiftUI et les commandes macOS.
 - Les chemins de la file sont stockés sous `~/Library/Application Support/MaxMusic Local/Queue.json`. Cette édition fonctionne hors ligne et ne lance aucun service d’arrière-plan.
 
-Les tests créent un WAV synthétique et vérifient la lecture, le déplacement dans la timeline, la réouverture de la file, la préservation de l’original et l’export M4A.
+Les tests créent un WAV synthétique et vérifient la lecture, le déplacement dans la timeline, la recherche locale, la réouverture de la file, la préservation de l’original et l’export M4A.

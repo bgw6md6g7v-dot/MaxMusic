@@ -33,6 +33,15 @@ struct LocalAudioChecks {
         reopened.remove(reopened.tracks[0])
         assert(LocalPlayer(queueFile: queue).tracks.isEmpty)
 
+        let search = LocalPlayer(queueFile: folder.appendingPathComponent("SearchQueue.json"))
+        let accented = folder.appendingPathComponent("Été.wav")
+        let homonym = folder.appendingPathComponent("Autres/Été.wav")
+        search.add([accented, audio, homonym])
+        assert(search.matchingTracks("  \n") == search.tracks)
+        assert(search.matchingTracks("EtE").map(\.url) == [accented, homonym])
+        assert(search.matchingTracks("absent").isEmpty)
+        assert(search.tracks.map(\.url) == [accented, audio, homonym])
+
         let invalid = Data("invalid".utf8)
         try invalid.write(to: queue, options: .atomic)
         let unreadable = LocalPlayer(queueFile: queue)
@@ -49,6 +58,6 @@ struct LocalAudioChecks {
             try await AudioExcerpt.write(from: audio, to: excerpt, start: 0.20, end: 0.65)
             fatalError("Un fichier d’extrait existant a été écrasé.")
         } catch AudioExcerpt.Failure.occupiedDestination {}
-        print("Lecture, position, file réouverte, source préservée et copie M4A validées sur WAV synthétique.")
+        print("Lecture, position, recherche locale, file réouverte, source préservée et copie M4A validées.")
     }
 }

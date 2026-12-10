@@ -30,6 +30,7 @@ private struct LocalMusicView: View {
     @ObservedObject var player: LocalPlayer
     @Binding var importing: Bool
     @State private var editing: LocalTrack?
+    @State private var query = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,39 +44,28 @@ private struct LocalMusicView: View {
                         .buttonStyle(.borderedProminent)
                 }
             } else {
-                List(player.tracks) { track in
-                    HStack(spacing: 12) {
-                        Button {
-                            player.play(track)
-                        } label: {
-                            Label(track.title, systemImage: player.current == track ? "waveform" : "play.circle")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Lire « \(track.title) »")
-                        .lineLimit(1)
-                        Menu {
-                            Button("Exporter un extrait…") { editing = track }
-                            Button("Retirer de la file", role: .destructive) { player.remove(track) }
-                        } label: {
-                            Label("Options pour \(track.title)", systemImage: "ellipsis.circle")
-                                .labelStyle(.iconOnly)
-                        }
-                        .menuStyle(.borderlessButton)
-                        .fixedSize()
-                    }
+                let matches = player.matchingTracks(query)
+                if matches.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    trackList(matches)
                 }
                 Divider()
                 playerControls
                     .padding(14)
             }
         }
+        .searchable(text: $query, placement: .toolbar, prompt: "Rechercher un titre")
         .toolbar {
             Button("Ajouter des fichiers audio…", systemImage: "plus") { importing = true }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
             switch result {
-            case .success(let urls): player.add(urls)
+            case .success(let urls):
+                let previousCount = player.tracks.count
+                player.add(urls)
+                if player.tracks.count > previousCount { query = "" }
             case .failure(let error): player.error = error.localizedDescription
             }
         }
@@ -84,6 +74,31 @@ private struct LocalMusicView: View {
         } message: { Text(player.error ?? "") }
         .sheet(item: $editing) { track in
             ExcerptView(track: track)
+        }
+    }
+
+    private func trackList(_ tracks: [LocalTrack]) -> some View {
+        List(tracks) { track in
+            HStack(spacing: 12) {
+                Button {
+                    player.play(track)
+                } label: {
+                    Label(track.title, systemImage: player.current == track ? "waveform" : "play.circle")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.borderless)
+                .help("Lire « \(track.title) »")
+                .lineLimit(1)
+                Menu {
+                    Button("Exporter un extrait…") { editing = track }
+                    Button("Retirer de la file", role: .destructive) { player.remove(track) }
+                } label: {
+                    Label("Options pour \(track.title)", systemImage: "ellipsis.circle")
+                        .labelStyle(.iconOnly)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
         }
     }
 
