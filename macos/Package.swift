@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "MaxMusicLocal",
+    name: "MaxMusic",
     platforms: [.macOS(.v14)],
-    products: [.executable(name: "MaxMusicLocal", targets: ["MaxMusicLocal"])],
+    products: [.executable(name: "MaxMusic", targets: ["MaxMusic"])],
     targets: [
         .executableTarget(
-            name: "MaxMusicLocal",
+            name: "MaxMusic", path: "Sources",
             swiftSettings: [.unsafeFlags(["-Osize"], .when(configuration: .release))]
         )
     ]

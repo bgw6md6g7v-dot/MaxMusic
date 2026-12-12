@@ -1,12 +1,12 @@
 # MaxMusic
 
-MaxMusic est un lecteur audio natif pour Mac, iPhone et iPad. Importez vos pistes, organisez votre écoute et accédez à vos fichiers hors connexion.
+MaxMusic est un lecteur audio natif pour Mac, iPhone et iPad. Recherchez des titres et des playlists, importez vos pistes et organisez votre écoute en ligne ou hors connexion.
 
 ## Plateformes
 
 | Plateforme | Fonctions de cette version |
 | --- | --- |
-| Mac | Import de fichiers audio, recherche de titres locaux, file persistante, répétition et export d’extraits M4A. |
+| Mac | Catalogue YouTube, playlists, file persistante, lecture hors ligne, découpe, widget et SoundShare. |
 | iPhone et iPad | Import, playlists, découpe avec conservation de l’original, écoute hors connexion et recherche dans les catalogues compatibles. SoundShare permet l’écoute entre appareils compatibles à proximité. |
 
 ## Construire
@@ -17,7 +17,7 @@ Un Mac avec Xcode initialisé est requis. La compilation iOS utilise le SDK 26 o
 - [iPhone et iPad](ios/README.md)
 - [Confidentialité et droits des pistes](docs/confidentialite.md)
 
-Les paquets locaux servent aux essais. L’installation iOS sur un appareil exige une signature et un profil de provisionnement. Une signature de compilation locale ne vaut ni notarisation macOS ni validation App Store. La recherche mobile utilise l’API Openverse. MaxMusic est une application indépendante, sans aval ni certification d’Openverse. [Conditions d’Openverse](https://docs.openverse.org/terms_of_service.html)
+Les paquets locaux servent aux essais. L’installation iOS sur un appareil exige une signature et un profil de provisionnement. Une signature de compilation locale ne vaut ni notarisation macOS ni validation App Store. La préversion macOS 0.6.77 utilise le catalogue public YouTube. Le code iPhone et iPad de ce dépôt utilise Openverse. MaxMusic est une application indépendante, sans aval ni certification d’Openverse. [Conditions d’Openverse](https://docs.openverse.org/terms_of_service.html)
 
 ## Vérification
 
