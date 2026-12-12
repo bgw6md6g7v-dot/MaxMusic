@@ -286,7 +286,7 @@ final class MusicNearby: ObservableObject {
             switch result {
             case .success(let identity): self.start(identity: identity)
             case .failure:
-                self.status = "SoundShare ne peut pas accéder à son identité dans le Trousseau."
+                self.status = String(localized: "SoundShare cannot access its identity in Keychain.")
             }
         }
     }
@@ -386,7 +386,7 @@ final class MusicNearby: ObservableObject {
     private func startBluetooth(to person: MusicNearbyPeer, requestID: UUID) -> Bool {
         guard visible, identity != nil, bluetoothAttempt == nil, bluetoothExchange == nil else { return false }
         bluetoothAttempt = requestID
-        status = "Connexion Bluetooth à \(person.name)…"
+        status = String(localized: "Connecting to \(person.name) over Bluetooth…")
         let completion: ((any MusicBluetoothByteChannel)?) -> Void = { [weak self] channel in
             guard let self, self.bluetoothAttempt == requestID else {
                 channel?.close()
@@ -394,7 +394,7 @@ final class MusicNearby: ObservableObject {
             }
             self.bluetoothAttempt = nil
             guard let channel else {
-                self.status = "Impossible d’ouvrir le canal Bluetooth."
+                self.status = String(localized: "Could not open the Bluetooth connection.")
                 if let route = self.routes(for: person.key)?.first,
                    self.peerRoutes[person.key]?.isEmpty != false, let identity = self.identity {
                     self.send(Self.joinRequest, requestID: requestID, identifiedBy: UUID(), to: person,
@@ -501,15 +501,15 @@ final class MusicNearby: ObservableObject {
 
     private func sendMessage(_ message: String, requestID: UUID?, to person: MusicNearbyPeer) {
         guard visible, let identity, let routes = routes(for: person.key), !routes.isEmpty else {
-            status = "Cette personne n’est plus disponible à proximité."
+            status = String(localized: "This person is no longer nearby.")
             return
         }
         cancelOutgoingInvitation()
         guard channels.count < 4 else {
-            status = "La connexion est occupée. Réessaie dans un instant."
+            status = String(localized: "The connection is busy. Try again in a moment.")
             return
         }
-        status = "Connexion à \(person.name)…"
+        status = String(localized: "Connecting to \(person.name)…")
         send(message, requestID: requestID, identifiedBy: UUID(), to: person, using: routes[...], from: identity)
     }
 
@@ -530,14 +530,14 @@ final class MusicNearby: ObservableObject {
         guard let route = routes.first else {
             if allowBluetoothFallback, message == Self.joinRequest, let requestID,
                startBluetooth(to: person, requestID: requestID) { return }
-            status = "Impossible de joindre \(person.name) sur le réseau ou par Bluetooth."
+            status = String(localized: "Could not reach \(person.name) over the network or Bluetooth.")
             return
         }
         let parameters = Self.localTCP()
         if case .service(_, _, _, let interface) = route { parameters.requiredInterface = interface }
         let connection = NWConnection(to: route, using: parameters)
         guard let ticket = register(connection, seconds: routes.count == 1 ? 8 : 3) else {
-            status = "La connexion est occupée. Réessaie dans un instant."
+            status = String(localized: "The connection is busy. Try again in a moment.")
             return
         }
         outgoingTickets.insert(ticket)
@@ -561,7 +561,7 @@ final class MusicNearby: ObservableObject {
                         self.sendFrame(data, receipt: Self.receipt(for: id), ticket: ticket, to: person, retry: retry)
                     } catch {
                         self.finish(ticket)
-                        self.status = "Impossible de préparer l’invitation."
+                        self.status = String(localized: "Could not prepare the invitation.")
                     }
                 case .failed, .cancelled:
                     retry()
@@ -629,7 +629,7 @@ final class MusicNearby: ObservableObject {
             listener.stateUpdateHandler = { [weak self] state in
                 Task { @MainActor [weak self] in
                     guard let self, self.generation == run, case .failed = state else { return }
-                    self.status = "Impossible de publier MaxMusic sur le réseau local."
+                    self.status = String(localized: "Could not make MaxMusic discoverable on the local network.")
                 }
             }
             self.identity = identity
@@ -642,7 +642,7 @@ final class MusicNearby: ObservableObject {
                             listening: listening, joinable: joinable)
         } catch {
             stop()
-            status = "Impossible d’activer la proximité. Vérifie le réseau local et l’accès au Trousseau."
+            status = String(localized: "Could not enable nearby discovery. Check local network and Keychain access.")
         }
     }
 
@@ -661,14 +661,14 @@ final class MusicNearby: ObservableObject {
                 case .failed:
                     self.scanReady = false
                     self.updateResults([])
-                    self.status = "Autorise le réseau local dans les réglages pour rejoindre une écoute."
+                    self.status = String(localized: "Allow local network access in Settings to join a session.")
                 case .waiting(let error):
                     self.scanReady = false
                     self.updateResults([])
                     if case .dns(-65570) = error {
-                        self.status = "Autorise MaxMusic à accéder au réseau local dans les réglages."
+                        self.status = String(localized: "Allow MaxMusic to access the local network in Settings.")
                     } else {
-                        self.status = "Réseau local indisponible."
+                        self.status = String(localized: "The local network is unavailable.")
                     }
                 case .ready:
                     self.scanReady = true

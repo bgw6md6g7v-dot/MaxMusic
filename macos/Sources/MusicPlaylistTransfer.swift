@@ -12,12 +12,12 @@ enum MusicPlaylistTransfer {
 
         var errorDescription: String? {
             switch self {
-            case .unreadable: "Choisis une playlist locale au format M3U8 encodée en UTF-8."
-            case .tooLarge: "Le fichier M3U8 dépasse 1 Mio."
-            case .trackLimit: "Une playlist M3U8 peut contenir jusqu’à 1 000 titres."
-            case .noTracks: "La playlist ne contient aucun lien YouTube valide."
-            case .invalidTrack: "La playlist contient un titre sans lien YouTube valide."
-            case .destinationExists: "Un fichier porte déjà ce nom. Choisis un autre emplacement ou un autre nom."
+            case .unreadable: String(localized: "Choose a local M3U8 playlist encoded in UTF-8.")
+            case .tooLarge: String(localized: "The M3U8 file exceeds 1 MiB.")
+            case .trackLimit: String(localized: "An M3U8 playlist can contain up to 1,000 tracks.")
+            case .noTracks: String(localized: "The playlist contains no valid YouTube links.")
+            case .invalidTrack: String(localized: "The playlist contains a track without a valid YouTube link.")
+            case .destinationExists: String(localized: "A file already has that name. Choose a different location or name.")
             }
         }
     }
@@ -70,7 +70,7 @@ enum MusicPlaylistTransfer {
         }
         if trackLimitExceeded { throw Failure.trackLimit }
         guard !tracks.isEmpty else { throw Failure.noTracks }
-        return .init(name: name.isEmpty ? "Playlist importée" : name, tracks: tracks, skippedCount: skipped)
+        return .init(name: name.isEmpty ? String(localized: "Playlist Imported") : name, tracks: tracks, skippedCount: skipped)
     }
 
     static func write(_ playlist: MusicPlaylist, to file: URL) throws {

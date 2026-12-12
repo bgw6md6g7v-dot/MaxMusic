@@ -1,6 +1,6 @@
 {
   "name": "MaxMusic",
-  "version": "0.6.66",
+  "version": "0.6.78",
   "bundleIdentifiers": {
     "public": "fr.rafael.MaxMusic.public",
     "private": "fr.rafael.MaxMusic"

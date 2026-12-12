@@ -79,15 +79,15 @@ final class MusicAudioPreview: ObservableObject {
                 guard !Task.isCancelled else { return }
                 pending = nil
                 guard ready else {
-                    error = "Mets la lecture en cours en pause pour écouter l’aperçu."
+                    error = String(localized: "Pause the current track to listen to the preview.")
                     return
                 }
                 try play(next, at: seconds, file: file)
             } catch {
                 stopAudio()
                 self.error = (error as? PreviewFailure) == .empty
-                    ? "Il ne reste aucun passage à écouter à cette position."
-                    : "L’aperçu audio est indisponible pour ce fichier."
+                    ? String(localized: "There is nothing left to preview at this position.")
+                    : String(localized: "An audio preview is unavailable for this file.")
             }
         }
     }

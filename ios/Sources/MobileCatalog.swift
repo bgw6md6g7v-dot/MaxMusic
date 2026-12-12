@@ -34,7 +34,7 @@ struct MobileCatalogTrack: Identifiable, Decodable, Equatable, Sendable {
 
     var licenseLabel: String {
         switch license {
-        case "pdm": "Domaine public"
+        case "pdm": String(localized: "Public domain")
         case "cc0": "CC0"
         default: "CC " + license.uppercased() + (licenseVersion.map { " " + $0 } ?? "")
         }
@@ -75,9 +75,9 @@ enum MobileCatalog {
 
         var errorDescription: String? {
             switch self {
-            case .unavailable: "Le catalogue est indisponible pour le moment."
-            case .limited: "Le catalogue limite les recherches. Réessaie dans un instant."
-            case .unsupported: "Ce titre n’est plus disponible dans un format compatible."
+            case .unavailable: String(localized: "The catalog is temporarily unavailable.")
+            case .limited: String(localized: "The catalog is limiting searches. Try again in a moment.")
+            case .unsupported: String(localized: "This track is no longer available in a compatible format.")
             }
         }
     }

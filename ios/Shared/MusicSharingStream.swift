@@ -10,8 +10,8 @@ private enum MusicSharingStreamFailure: LocalizedError, Sendable {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: return "Impossible de lire le flux audio de l’hôte."
-        case .bluetoothStalled: return "La lecture Bluetooth n’a pas démarré ou a cessé de progresser."
+        case .unavailable: return String(localized: "Could not play the host’s audio stream.")
+        case .bluetoothStalled: return String(localized: "Bluetooth playback did not start or stopped progressing.")
         }
     }
 }

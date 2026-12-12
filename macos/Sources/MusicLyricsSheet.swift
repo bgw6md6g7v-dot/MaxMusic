@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 
 struct MusicLyricsSheet: View {
     @ObservedObject var music: MusicLibrary
-    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var document: URL?
     @State private var lyrics: [MaxMusicLyric] = []
@@ -14,8 +13,7 @@ struct MusicLyricsSheet: View {
     var body: some View {
         Group {
             if music.playback.track == nil {
-                Text(locale.language.languageCode == .french ?
-                     "Lancez un titre pour afficher ses paroles ici." : "Play a song to see lyrics here.")
+                Text(String(localized: "Play a song to see lyrics here."))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -26,7 +24,7 @@ struct MusicLyricsSheet: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(MusicPlaybackPanel.lyrics.title(in: locale))
+        .accessibilityLabel(MusicPlaybackPanel.lyrics.title)
         .onChange(of: music.playback.track?.id) { lyricTrackChanged() }
         .onReceive(music.playbackPositionChanged) { pausedPosition = music.position().elapsed }
         .task(id: document) {
@@ -45,22 +43,22 @@ struct MusicLyricsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Paroles").font(.title2.weight(.semibold))
+                    Text(String(localized: "Lyrics")).font(.title2.weight(.semibold))
                     if let track = music.playback.track {
                         Text(track.title).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Spacer()
-                Button("Ouvrir des paroles…", systemImage: "doc.badge.plus", action: choose)
+                Button(String(localized: "Open Lyrics…"), systemImage: "doc.badge.plus", action: choose)
                     .labelStyle(.iconOnly)
-                    .help("Ouvrir des paroles…")
+                    .help(String(localized: "Open Lyrics…"))
             }
             Divider()
             if let failure {
                 Text(failure).foregroundStyle(.secondary)
             } else if lyrics.isEmpty {
-                Text(document == nil ? "Ouvre un fichier LRC pour afficher ses paroles synchronisées." :
-                        "Lecture des paroles…").foregroundStyle(.secondary)
+                Text(document == nil ? String(localized: "Open an LRC file to display synced lyrics.") :
+                        String(localized: "Loading lyrics…")).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             } else if case .playing = music.playback {
                 TimelineView(.periodic(from: .now, by: 0.4)) { _ in
@@ -104,7 +102,7 @@ struct MusicLyricsSheet: View {
 
     private func choose() {
         let panel = NSOpenPanel()
-        panel.title = "Ouvrir les paroles"
+        panel.title = String(localized: "Open Lyrics")
         panel.allowedContentTypes = [UTType(filenameExtension: "lrc") ?? .plainText]
         panel.canChooseDirectories = false
         let completion: (NSApplication.ModalResponse) -> Void = { response in

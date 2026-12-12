@@ -3,7 +3,6 @@ import SwiftUI
 struct MusicQueueView: View {
     @ObservedObject var music: MusicLibrary
     @ObservedObject private var collection: MusicCollection
-    @Environment(\.locale) private var locale
     @State private var showsHistory = false
     @State private var confirmsHistoryClear = false
     init(music: MusicLibrary) {
@@ -17,33 +16,31 @@ struct MusicQueueView: View {
 
     private var playbackPanel: some View {
         let count = music.upcomingCount
-        let french = locale.language.languageCode == .french
-        let autoplay = french ? "Lecture automatique" : "AutoPlay"
-        let crossfade = french ? "Fondu enchaîné" : "Crossfade"
-        let history = french ? "Historique" : "History"
-        let queue = french ? "À suivre" : "Playing Next"
-        let clear = french ? "Effacer" : "Clear"
+        let autoplay = String(localized: "AutoPlay")
+        let crossfade = String(localized: "Crossfade")
+        let history = String(localized: "History")
+        let queue = String(localized: "Playing Next")
+        let clear = String(localized: "Clear")
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Button {
                     music.setAutoplayEnabled(!music.autoplayEnabled)
                 } label: {
-                    panelOption(french ? "Lecture auto." : "AutoPlay", symbol: "infinity",
+                    panelOption(String(localized: "AutoPlay"), symbol: "infinity",
                                 selected: music.autoplayEnabled)
                 }
                 .accessibilityLabel(autoplay)
                 .accessibilityAddTraits(music.autoplayEnabled ? .isSelected : [])
-                .help(french ? "Continuer avec des morceaux hors ligne après la fin de la file" :
-                      "Continue with offline songs after the queue ends")
+                .help(String(localized: "Continue with offline songs after the queue ends"))
                 .disabled(!music.canAutoplay)
 
-                panelOption(french ? "Fondu" : "Crossfade",
+                panelOption(String(localized: "Crossfade"),
                             symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right")
                     .foregroundStyle(.tertiary)
                     .accessibilityLabel(crossfade)
-                    .accessibilityValue(french ? "Indisponible" : "Unavailable")
-                    .help(french ? "Fondu enchaîné indisponible" : "Crossfade unavailable")
+                    .accessibilityValue(String(localized: "Unavailable"))
+                    .help(String(localized: "Crossfade unavailable"))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 8)
@@ -51,7 +48,7 @@ struct MusicQueueView: View {
 
             HStack(spacing: 5) {
                 ViewThatFits(in: .horizontal) {
-                    Text(showsHistory ? history : (french ? "Reprendre la lecture" : "Continue Playing"))
+                    Text(showsHistory ? history : (String(localized: "Continue Playing")))
                         .fixedSize()
                     Text(showsHistory ? history : queue)
                         .lineLimit(1)
@@ -97,8 +94,8 @@ struct MusicQueueView: View {
         .overlay {
             if showsHistory ? collection.history.isEmpty : count == 0 {
                 let message = showsHistory ?
-                    (french ? "Aucune écoute récente." : "No recently played songs.") :
-                    (french ? "Il n’y a aucun titre dans la file d’attente." : "There’s no music in the queue.")
+                    (String(localized: "No recently played songs.")) :
+                    (String(localized: "There’s no music in the queue."))
                 Text(message)
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
@@ -110,8 +107,8 @@ struct MusicQueueView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(MusicPlaybackPanel.queue.title(in: locale))
-        .confirmationDialog(french ? "Effacer l’historique d’écoute ?" : "Clear listening history?",
+        .accessibilityLabel(MusicPlaybackPanel.queue.title)
+        .confirmationDialog(String(localized: "Clear listening history?"),
                             isPresented: $confirmsHistoryClear, titleVisibility: .visible) {
             Button(clear, role: .destructive, action: collection.clearHistory)
         }
@@ -133,7 +130,7 @@ struct MusicQueueView: View {
             }
             .buttonStyle(.plain)
             .contextMenu {
-                Button(locale.language.languageCode == .french ? "Retirer de l’historique" : "Remove from History",
+                Button(String(localized: "Remove from History"),
                        role: .destructive) { collection.removeFromHistory(entry.id) }
             }
         }
@@ -163,11 +160,10 @@ struct MusicQueueView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .accessibilityLabel(locale.language.languageCode == .french ? "Titres à suivre" : "Upcoming tracks")
+        .accessibilityLabel(String(localized: "Upcoming tracks"))
     }
 
     private func row(_ track: MusicTrack, at index: Int, count: Int) -> some View {
-        let french = locale.language.languageCode == .french
         return HStack(spacing: 8) {
             Button {
                 music.playQueuedTrack(at: index)
@@ -185,20 +181,20 @@ struct MusicQueueView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(french ? "Lire \(track.title)" : "Play \(track.title)")
+            .accessibilityLabel(String(localized: "Play \(track.title)"))
             .help(track.title)
             Menu {
-                Button(french ? "Lire maintenant" : "Play now", systemImage: "play.fill") { music.playQueuedTrack(at: index) }
-                Button(french ? "Monter" : "Move up", systemImage: "arrow.up") { music.moveQueue(from: IndexSet(integer: index), to: index - 1) }
+                Button(String(localized: "Play now"), systemImage: "play.fill") { music.playQueuedTrack(at: index) }
+                Button(String(localized: "Move up"), systemImage: "arrow.up") { music.moveQueue(from: IndexSet(integer: index), to: index - 1) }
                     .disabled(index == 0)
-                Button(french ? "Descendre" : "Move down", systemImage: "arrow.down") { music.moveQueue(from: IndexSet(integer: index), to: index + 2) }
+                Button(String(localized: "Move down"), systemImage: "arrow.down") { music.moveQueue(from: IndexSet(integer: index), to: index + 2) }
                     .disabled(index + 1 == count)
                 Divider()
-                Button(french ? "Retirer de la file" : "Remove from Queue", systemImage: "minus.circle", role: .destructive) {
+                Button(String(localized: "Remove from Queue"), systemImage: "minus.circle", role: .destructive) {
                     music.removeFromQueue(at: IndexSet(integer: index))
                 }
             } label: {
-                Label(french ? "Déplacer ou retirer \(track.title)" : "Move or remove \(track.title)", systemImage: "ellipsis")
+                Label(String(localized: "Move or remove \(track.title)"), systemImage: "ellipsis")
                     .labelStyle(.iconOnly).frame(width: 26, height: 32)
             }
             .menuIndicator(.hidden)

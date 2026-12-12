@@ -29,12 +29,12 @@ enum MobileAudiusCatalog {
 
         var errorDescription: String? {
             switch self {
-            case .invalidQuery: "Saisis un titre ou un nom d’artiste."
-            case .unavailable: "Le catalogue Audius est momentanément indisponible."
-            case .rateLimited: "Audius limite les recherches. Réessaie dans un instant."
-            case .unavailableTrack: "Ce titre n’est plus disponible à l’écoute sur Audius."
-            case .unavailablePlaylist: "Cette playlist n’est plus publique sur Audius."
-            case .playlistTooLarge: "Cette playlist Audius est trop longue pour être affichée ici."
+            case .invalidQuery: String(localized: "Enter a track title or artist name.")
+            case .unavailable: String(localized: "The Audius catalog is temporarily unavailable.")
+            case .rateLimited: String(localized: "Audius is limiting searches. Try again in a moment.")
+            case .unavailableTrack: String(localized: "This track is no longer playable on Audius.")
+            case .unavailablePlaylist: String(localized: "This playlist is no longer public on Audius.")
+            case .playlistTooLarge: String(localized: "This Audius playlist has too many tracks to display here.")
             }
         }
     }

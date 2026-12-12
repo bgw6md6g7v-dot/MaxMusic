@@ -28,9 +28,9 @@ enum MobileCommonsCatalog {
 
         var errorDescription: String? {
             switch self {
-            case .unavailable: "Wikimedia Commons est indisponible pour le moment."
-            case .limited: "Wikimedia Commons limite les recherches. Réessaie dans un instant."
-            case .unsupported: "Ce titre Wikimedia Commons n’est plus disponible dans un format ou sous une licence pris en charge."
+            case .unavailable: String(localized: "Wikimedia Commons is temporarily unavailable.")
+            case .limited: String(localized: "Wikimedia Commons is limiting searches. Try again in a moment.")
+            case .unsupported: String(localized: "This Wikimedia Commons track is no longer available in a supported format or under a supported license.")
             }
         }
     }
@@ -161,7 +161,7 @@ enum MobileCommonsCatalog {
 
     private static func acceptedLicense(_ metadata: [String: FileInfo.Field]) -> (String, URL?)? {
         let code = metadata["License"]?.value.lowercased() ?? ""
-        if code == "pd" || code == "pdm" { return ("Domaine public", nil) }
+        if code == "pd" || code == "pdm" { return (String(localized: "Public domain"), nil) }
         if code == "cc0" { return ("CC0", URL(string: "https://creativecommons.org/publicdomain/zero/1.0/")) }
 
         let shareAlike = code.hasPrefix("cc-by-sa-")

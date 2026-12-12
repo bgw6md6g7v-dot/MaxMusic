@@ -129,8 +129,8 @@ final class MusicSharingCoordinator: ObservableObject {
             guard let self, self.request?.id == request.id else { return }
             if self.retryBluetooth(after: request) { return }
             self.finishAttempt(message: self.activePeer == nil
-                ? "Impossible de rejoindre \(request.peer.name)."
-                : "Liaison indisponible. SoundShare reste en pause.")
+                ? String(localized: "Could not join \(request.peer.name).")
+                : String(localized: "The connection is unavailable. SoundShare remains paused."))
         }
     }
 
@@ -191,14 +191,14 @@ final class MusicSharingCoordinator: ObservableObject {
         }
         if listening, selection == nil, activePeer != nil {
             _ = session?.requestPlayback(false)
-            failure = "Ce titre reste en écoute individuelle. La session SoundShare reste ouverte."
+            failure = String(localized: "This track will play on your device only. The SoundShare session stays open.")
             return
         }
         if let selection, let session, let sharedSelectionID, selection.id != sharedSelectionID, listening {
             if session.replaceTrack(selection.playback, title: selection.title) {
                 self.sharedSelectionID = selection.id
             } else if session.phase == .ready, !session.hasPendingTrackSelection {
-                failure = "Ce titre n’a pas pu être partagé avec l’autre appareil."
+                failure = String(localized: "Could not share this track with the other device.")
             }
         }
         advertise()
@@ -319,7 +319,7 @@ final class MusicSharingCoordinator: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             self.cancelSelectionPreparation()
             guard let selection, self.localListening else {
-                self.finishAttempt(message: "Ce titre n’a pas pu être préparé pour SoundShare.")
+                self.finishAttempt(message: String(localized: "Could not prepare this track for SoundShare."))
                 return
             }
             self.currentSelection = selection
@@ -327,7 +327,7 @@ final class MusicSharingCoordinator: ObservableObject {
         }
         preparationDeadline = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
-            self?.finishAttempt(message: "La préparation du titre pour SoundShare a expiré.")
+            self?.finishAttempt(message: String(localized: "Preparing the track for SoundShare timed out."))
         }
     }
 

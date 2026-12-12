@@ -16,6 +16,12 @@ stage=$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/maxmusic-mac.XXXXXXXX")
 trap '/bin/rm -r -- "$stage"' EXIT
 app="$stage/payload/MaxMusic.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+/usr/bin/ditto "$root/Localizations/App" "$app/Contents/Resources"
+for document in LICENSE THIRD_PARTY_NOTICES.md; do
+    if [[ -f "$root/../$document" ]]; then
+        /usr/bin/install -m 644 "$root/../$document" "$app/Contents/Resources/$document"
+    fi
+done
 /usr/bin/install -m 755 "$binary_dir/MaxMusic" "$app/Contents/MacOS/MaxMusic"
 /usr/bin/strip -x "$app/Contents/MacOS/MaxMusic"
 /usr/bin/xcrun --sdk macosx actool "$root/Assets/MaxMusic.icon" --compile "$app/Contents/Resources" \
@@ -32,18 +38,21 @@ info = plistlib.loads(asset_info.read_bytes())
 info.update(
     CFBundleExecutable="MaxMusic", CFBundleIdentifier="fr.rafael.MaxMusic", CFBundleName="MaxMusic",
     CFBundleDisplayName="MaxMusic", CFBundlePackageType="APPL", CFBundleShortVersionString=version,
-    CFBundleVersion=version, CFBundleDevelopmentRegion="fr", LSMinimumSystemVersion="14.0",
+    CFBundleVersion=version, CFBundleDevelopmentRegion="en", CFBundleLocalizations=["en", "fr"],
+    LSMinimumSystemVersion="14.0",
     NSPrincipalClass="NSApplication", NSHighResolutionCapable=True, NSBonjourServices=["_maxmusic._tcp"],
-    NSBluetoothAlwaysUsageDescription="SoundShare découvre les appareils proches et transmet le son en Bluetooth.",
-    NSLocalNetworkUsageDescription="SoundShare synchronise la lecture avec les appareils sur le réseau local.",
+    NSBluetoothAlwaysUsageDescription="SoundShare finds nearby devices and sends audio over Bluetooth.",
+    NSLocalNetworkUsageDescription="SoundShare synchronizes playback with devices on the local network.",
     CFBundleURLTypes=[{"CFBundleURLName": "fr.rafael.MaxMusic.widget", "CFBundleURLSchemes": ["maxmusic"]}],
 )
 app_plist.write_bytes(plistlib.dumps(info))
 PY
-/usr/bin/plutil -lint "$app/Contents/Info.plist"
+/usr/bin/plutil -lint "$app/Contents/Info.plist" "$app/Contents/Resources/fr.lproj/InfoPlist.strings" \
+    "$app/Contents/Resources/fr.lproj/Localizable.strings"
 [[ "$(/usr/bin/lipo -archs "$app/Contents/MacOS/MaxMusic")" == arm64 ]]
 widget="$app/Contents/PlugIns/MaxMusicWidgets.appex"
 mkdir -p "$widget/Contents/MacOS" "$widget/Contents/Resources"
+/usr/bin/ditto "$root/Localizations/Widget" "$widget/Contents/Resources"
 /usr/bin/swiftc -parse-as-library -application-extension -O -target arm64-apple-macos14.0 \
     -module-cache-path "$build/widget-cache" -module-name MaxMusicWidgets \
     -Xlinker -e -Xlinker _NSExtensionMain -Xlinker -u -Xlinker _main \
@@ -60,7 +69,7 @@ info.write_bytes(plistlib.dumps(dict(
     CFBundleName="MaxMusic Widget", CFBundleDisplayName="MaxMusic", CFBundlePackageType="XPC!",
     CFBundleExecutable="MaxMusicWidgets", CFBundleIdentifier="fr.rafael.MaxMusic.widgets",
     CFBundleShortVersionString=version, CFBundleVersion=version,
-    CFBundleSupportedPlatforms=["MacOSX"], LSMinimumSystemVersion="14.0",
+    CFBundleSupportedPlatforms=["MacOSX"], CFBundleDevelopmentRegion="en", CFBundleLocalizations=["en", "fr"], LSMinimumSystemVersion="14.0",
     NSExtension={"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"},
 )))
 entitlements.write_bytes(plistlib.dumps({
@@ -68,6 +77,7 @@ entitlements.write_bytes(plistlib.dumps({
     "com.apple.security.temporary-exception.shared-preference.read-only": ["fr.rafael.MaxMusic.widget.status"],
 }))
 PYWIDGET
+/usr/bin/plutil -lint "$widget/Contents/Resources/fr.lproj/Localizable.strings"
 /usr/bin/python3 "$root/Scripts/widget-intents-metadata.py" "$widget"
 signature="${MAXMUSIC_MAC_SIGN_IDENTITY:--}"
 if [[ "$signature" == - ]]; then

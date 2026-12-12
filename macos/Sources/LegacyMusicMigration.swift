@@ -9,8 +9,8 @@ enum LegacyMusicMigration {
 
         var errorDescription: String? {
             switch self {
-            case .unexpectedLibrary: "Le dossier de bibliothèque a un format inattendu."
-            case .unexpectedEntry: "La bibliothèque contient un lien ou un type de fichier inattendu."
+            case .unexpectedLibrary: String(localized: "The library folder has an unexpected format.")
+            case .unexpectedEntry: String(localized: "The library contains an unexpected link or file type.")
             }
         }
     }

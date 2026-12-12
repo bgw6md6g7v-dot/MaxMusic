@@ -44,7 +44,7 @@ final class MusicMacBridge: ObservableObject {
     func start() {
         guard listener == nil else { return }
         guard let address = allowLoopback ? IPv4Address("127.0.0.1") : MusicSharingInvite.localAddress() else {
-            error = "Connecte le Mac au même réseau local que l’iPhone."
+            error = String(localized: "Connect the Mac and iPhone to the same local network.")
             return
         }
         do {
@@ -74,7 +74,7 @@ final class MusicMacBridge: ObservableObject {
                 try BridgePairKey.revoke()
                 error = nil
             } catch {
-                self.error = "Le catalogue est fermé. Le Trousseau n’a pas pu révoquer le code."
+                self.error = String(localized: "The catalog is closed. Keychain could not revoke the code.")
             }
         }
     }
@@ -104,10 +104,10 @@ final class MusicMacBridge: ObservableObject {
                     self.listener = nil
                     listener.cancel()
                     if preferredPort == .any {
-                        self.failure("Impossible d’ouvrir le catalogue sur ce réseau.")
+                        self.failure(String(localized: "Could not open the catalog on this network."))
                     } else {
                         do { try self.listen(pair, preferredPort: .any) }
-                        catch { self.failure("Impossible d’ouvrir le catalogue sur ce réseau.") }
+                        catch { self.failure(String(localized: "Could not open the catalog on this network.")) }
                     }
                 default: break
                 }
@@ -143,7 +143,7 @@ final class MusicMacBridge: ObservableObject {
                         }
                         self.receive(count: size, connection: connection) { body in
                             guard let request = try? JSONDecoder().decode(Wire.Request.self, from: body), request.valid else {
-                                self.reply(.init(error: "La demande de catalogue est invalide."), to: connection)
+                                self.reply(.init(error: String(localized: "The catalog request is invalid.")), to: connection)
                                 return
                             }
                             self.dispatch(request, connection: connection)
@@ -179,7 +179,7 @@ final class MusicMacBridge: ObservableObject {
             case .ping: return
             case .searchTracks, .searchPlaylists:
                 guard let query = request.query?.trimmingCharacters(in: .whitespacesAndNewlines) else {
-                    reply(.init(error: "Saisis un titre, un artiste ou une playlist."), to: connection)
+                    reply(.init(error: String(localized: "Enter a title, artist, or playlist.")), to: connection)
                     return
                 }
                 let target = request.kind == .searchTracks
@@ -196,7 +196,7 @@ final class MusicMacBridge: ObservableObject {
                 }
             case .playlist:
                 guard let id = request.playlistID, let target = MusicYouTubeSearch.playlistURL(for: id) else {
-                    reply(.init(error: "L’identifiant de playlist est invalide."), to: connection)
+                    reply(.init(error: String(localized: "The playlist ID is invalid.")), to: connection)
                     return
                 }
                 // A fixed result ceiling keeps the wire response under 256 KiB.
@@ -206,13 +206,13 @@ final class MusicMacBridge: ObservableObject {
                 }
             case .prepare:
                 guard let id = request.videoID, let url = MusicTrack.canonicalURL(for: id) else {
-                    reply(.init(error: "L’identifiant du titre est invalide."), to: connection)
+                    reply(.init(error: String(localized: "The track ID is invalid.")), to: connection)
                     return
                 }
                 try prepareAudio(url: url, download: request.download == true, connection: connection)
             }
         } catch {
-            reply(.init(error: "Le Mac n’a pas pu préparer cette demande."), to: connection)
+            reply(.init(error: String(localized: "The Mac could not prepare this request.")), to: connection)
         }
     }
 
@@ -226,7 +226,7 @@ final class MusicMacBridge: ObservableObject {
         worker = try MusicTools.startExtractor(arguments, maxBytes: 380_000) { [weak self, weak connection] result in
             guard let self, let connection, self.connection === connection else { return }
             self.worker = nil
-            self.reply(result.ok ? decode(result.data) : .init(error: "La recherche sur le Mac a échoué."), to: connection)
+            self.reply(result.ok ? decode(result.data) : .init(error: String(localized: "The search on the Mac failed.")), to: connection)
         }
     }
 
@@ -243,7 +243,7 @@ final class MusicMacBridge: ObservableObject {
             guard let self, let connection, self.connection === connection else { return }
             self.worker = nil
             guard result.ok, result.bytes > 0, MusicTools.isMPEG4(audio), let pair = self.pair else {
-                self.reply(.init(error: "Ce titre n’est pas disponible dans un format audio compatible."), to: connection)
+                self.reply(.init(error: String(localized: "This track is unavailable in a compatible audio format.")), to: connection)
                 return
             }
             self.makeRelay(folder: folder, audio: audio, pair: pair, download: download, connection: connection)
@@ -261,7 +261,7 @@ final class MusicMacBridge: ObservableObject {
                 )
                 guard !Task.isCancelled, self.connection === connection else { relay.stop(); return }
                 let stream = Wire.Stream(port: relay.port, size: Int64(relay.byteCount), fileExtension: "m4a",
-                    title: "Audio du Mac", nonce: nonce)
+                    title: String(localized: "Audio from Mac"), nonce: nonce)
                 // The relay owns an opened descriptor. Unlinking the finished temporary
                 // file frees the disk allocation when the relay closes, even after a crash.
                 MusicTools.discard(folder)
@@ -277,14 +277,14 @@ final class MusicMacBridge: ObservableObject {
                 self.reply(.init(stream: stream), to: connection)
             } catch {
                 guard self.connection === connection else { return }
-                self.reply(.init(error: "Le flux ne peut pas être ouvert sur ce réseau."), to: connection)
+                self.reply(.init(error: String(localized: "The stream cannot be opened on this network.")), to: connection)
             }
         }
     }
 
     private func reply(_ response: Wire.Response, to connection: NWConnection) {
         guard let frame = (try? Wire.frame(response))
-            ?? (try? Wire.frame(Wire.Response(error: "La réponse du catalogue est trop volumineuse."))) else {
+            ?? (try? Wire.frame(Wire.Response(error: String(localized: "The catalog response is too large.")))) else {
             closeRequest()
             return
         }
@@ -388,48 +388,48 @@ struct MusicMacBridgeSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("Recherche sur iPhone", systemImage: "iphone")
+            Label(String(localized: "Search on iPhone"), systemImage: "iphone")
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             if let code = bridge.code {
-                Label(bridge.isWorking ? "Demande du mobile en cours" : "Catalogue disponible", systemImage: "checkmark.circle.fill")
+                Label(bridge.isWorking ? String(localized: "Mobile Request in Progress") : String(localized: "Catalog Available"), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
-                Text("Sur l’iPhone ou l’iPad, ouvre MaxMusic → Catalogue du Mac. Connecte les deux appareils au même réseau.")
+                Text(String(localized: "On your iPhone or iPad, open MaxMusic → Mac Catalog. Connect both devices to the same network."))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 16) {
                     if let image = Self.qr(for: code) {
                         Image(nsImage: image).interpolation(.none).resizable().frame(width: 105, height: 105)
                             .padding(6).background(.white, in: .rect(cornerRadius: 4))
-                            .accessibilityLabel("Code QR de connexion MaxMusic")
+                            .accessibilityLabel(String(localized: "MaxMusic Connection QR Code"))
                     }
                     VStack(alignment: .leading, spacing: 9) {
-                        Button("Copier le code", systemImage: "doc.on.doc") {
+                        Button(String(localized: "Copy Code"), systemImage: "doc.on.doc") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(code, forType: .string)
                         }
                         .buttonStyle(.borderedProminent)
-                        Text("Le code donne accès au relais jusqu’à sa révocation.")
+                        Text(String(localized: "This code allows access to the relay until you revoke it."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
             } else if bridge.isStarting {
-                ProgressView("Ouverture du catalogue…").controlSize(.small)
+                ProgressView(String(localized: "Opening catalog…")).controlSize(.small)
             } else {
-                Text("Le Mac prépare les titres demandés et les transmet à MaxMusic sur le réseau local.")
+                Text(String(localized: "The Mac prepares the requested tracks and sends them to MaxMusic over the local network."))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Activer le catalogue", systemImage: "dot.radiowaves.left.and.right", action: bridge.start)
+                Button(String(localized: "Enable Catalog"), systemImage: "dot.radiowaves.left.and.right", action: bridge.start)
                     .buttonStyle(.borderedProminent)
             }
             if let error = bridge.error { Label(error, systemImage: "exclamationmark.triangle").font(.callout) }
             HStack {
                 if bridge.code != nil || bridge.isStarting {
-                    Button("Désactiver et révoquer", role: .destructive) { bridge.stop(revoke: true) }
+                    Button(String(localized: "Disable and Revoke"), role: .destructive) { bridge.stop(revoke: true) }
                 }
                 Spacer()
-                Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(String(localized: "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(23)

@@ -3,10 +3,13 @@ set -euo pipefail
 
 ios_dir=${0:A:h:h}
 edition=public
+platform=iphoneos
 if [[ $# -eq 1 && "$1" == --private ]]; then
     edition=private
+elif [[ $# -eq 1 && "$1" == --simulator ]]; then
+    platform=iphonesimulator
 elif (( $# != 0 )); then
-    print -u2 "Usage : zsh Scripts/build-ipa.sh [--private]"
+    print -u2 "Usage: zsh ios/Scripts/build-ipa.sh [--private | --simulator]"
     exit 64
 fi
 stage_root="${MAXMUSIC_IOS_BUILD_DIR:-$HOME/Library/Caches/MaxMusic/ios-build}"
@@ -15,14 +18,14 @@ min_version=17.0
 if [[ -z "${DEVELOPER_DIR:-}" && -x /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild ]]; then
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
-if ! sdk=$(/usr/bin/xcrun --sdk iphoneos --show-sdk-path 2>/dev/null); then
-    print -u2 "Le SDK Apple iphoneos est requis. Installez Xcode, puis lancez-le une fois pour initialiser ses composants."
+if ! sdk=$(/usr/bin/xcrun --sdk "$platform" --show-sdk-path 2>/dev/null); then
+    print -u2 "The $platform SDK is required. Install Xcode and run its first-launch setup."
     exit 69
 fi
-sdk_version=$(/usr/bin/xcrun --sdk iphoneos --show-sdk-version)
-sdk_build=$(/usr/bin/xcrun --sdk iphoneos --show-sdk-build-version)
+sdk_version=$(/usr/bin/xcrun --sdk "$platform" --show-sdk-version)
+sdk_build=$(/usr/bin/xcrun --sdk "$platform" --show-sdk-build-version)
 if (( ${sdk_version%%.*} < 26 )); then
-    print -u2 "Le code Liquid Glass exige le SDK iOS 26 ou ultérieur."
+    print -u2 "Liquid Glass requires the iOS 26 SDK or later."
     exit 69
 fi
 product=$(/usr/bin/python3 - "$ios_dir/product.json" "$edition" <<'PYCONFIG'
@@ -39,7 +42,7 @@ values = (
 )
 for value, pattern in values:
     if re.fullmatch(pattern, value) is None:
-        raise SystemExit("Identité MaxMusic invalide dans product.json.")
+        raise SystemExit("Invalid MaxMusic identity in product.json.")
     print(value)
 PYCONFIG
 )
@@ -56,10 +59,24 @@ trap '/usr/bin/python3 -c "import shutil, sys; shutil.rmtree(sys.argv[1])" "$sta
       if [[ -n "$pending_output" ]]; then /bin/rm -f -- "$pending_output"; fi' EXIT
 
 bundle="$stage/Payload/$music_name.app"
+arch=arm64
+target="arm64-apple-ios$min_version"
+if [[ "$platform" == iphonesimulator ]]; then
+    arch=$(/usr/bin/uname -m)
+    target="${arch}-apple-ios${min_version}-simulator"
+fi
 mkdir -p "$bundle" "$stage_root/module-cache"
 /bin/cp "$ios_dir/Assets/${music_name}Mark.png" "$bundle/${music_name}Mark.png"
-/usr/bin/xcrun --sdk iphoneos actool "$ios_dir/Assets/$music_name.icon" \
-    --compile "$bundle" --app-icon "$music_name" --platform iphoneos \
+if [[ -d "$ios_dir/Resources" ]]; then
+    for localization in "$ios_dir"/Resources/*.lproj(N); do
+        /usr/bin/ditto "$localization" "$bundle/${localization:t}"
+    done
+fi
+for notice in LICENSE THIRD_PARTY_NOTICES.md; do
+    if [[ -f "$ios_dir/../$notice" ]]; then /bin/cp "$ios_dir/../$notice" "$bundle/$notice"; fi
+done
+/usr/bin/xcrun --sdk "$platform" actool "$ios_dir/Assets/$music_name.icon" \
+    --compile "$bundle" --app-icon "$music_name" --platform "$platform" \
     --minimum-deployment-target "$min_version" --target-device iphone --target-device ipad --optimization space \
     --output-partial-info-plist "$stage/icon.plist" --output-format human-readable-text
 
@@ -69,14 +86,14 @@ runtime_flags=()
 if [[ "$edition" == private ]]; then
     runtime_sources="$ios_dir/Runtime"
     if [[ ! -f "$runtime_sources/MaxMusicYTDLP.h" || ! -f "$ios_dir/Scripts/prepare-ytdlp.sh" ]]; then
-        print -u2 "L’édition privée exige les sources et le moteur privés."
+        print -u2 "The private edition requires the private sources and playback engine."
         exit 66
     fi
     runtime_cache="$stage_root/ytdlp"
     /bin/zsh "$ios_dir/Scripts/prepare-ytdlp.sh" "$bundle" "$runtime_cache"
     headers="$runtime_cache/Python.xcframework/ios-arm64/Python.framework/Headers"
     for file in MaxMusicYTDLP ytdlp_js; do
-        /usr/bin/xcrun --sdk iphoneos clang -std=c17 -Wall -Wextra -Werror -Os \
+        /usr/bin/xcrun --sdk "$platform" clang -std=c17 -Wall -Wextra -Werror -Os \
             -target "arm64-apple-ios$min_version" -isysroot "$sdk" -I "$headers" \
             -c "$runtime_sources/$file.c" -o "$stage/$file.o"
     done
@@ -87,18 +104,18 @@ if [[ "$edition" == private ]]; then
         -Xlinker -rpath -Xlinker @executable_path/Frameworks)
 fi
 
-/usr/bin/xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library "${runtime_flags[@]}" \
-    -Osize -whole-module-optimization -target "arm64-apple-ios$min_version" -sdk "$sdk" \
+/usr/bin/xcrun --sdk "$platform" swiftc -swift-version 5 -parse-as-library "${runtime_flags[@]}" \
+    -Osize -whole-module-optimization -target "$target" -sdk "$sdk" \
     -module-cache-path "$stage_root/module-cache" -Xlinker -dead_strip \
     "${sources[@]}" \
     -o "$bundle/$music_name"
 
 /usr/bin/python3 - "$stage/icon.plist" "$bundle/Info.plist" \
-    "$min_version" "$sdk_version" "$sdk_build" "$version" "$music_name" "$music_bundle_id" <<'PY'
+    "$min_version" "$sdk_version" "$sdk_build" "$version" "$music_name" "$music_bundle_id" "$platform" <<'PY'
 import plistlib
 import sys
 
-icon_plist, destination, minimum_ios, sdk, sdk_build, version, name, bundle_id = sys.argv[1:]
+icon_plist, destination, minimum_ios, sdk, sdk_build, version, name, bundle_id, platform = sys.argv[1:]
 with open(icon_plist, "rb") as icon_file:
     info = plistlib.load(icon_file)
 
@@ -108,7 +125,8 @@ orientations = [
     "UIInterfaceOrientationLandscapeRight",
 ]
 info.update(
-    CFBundleDevelopmentRegion="fr",
+    CFBundleDevelopmentRegion="en",
+    CFBundleLocalizations=["en", "fr"],
     CFBundleDisplayName=name,
     CFBundleExecutable=name,
     CFBundleIdentifier=bundle_id,
@@ -116,16 +134,16 @@ info.update(
     CFBundleName=name,
     CFBundlePackageType="APPL",
     CFBundleShortVersionString=version,
-    CFBundleSupportedPlatforms=["iPhoneOS"],
+    CFBundleSupportedPlatforms=["iPhoneOS" if platform == "iphoneos" else "iPhoneSimulator"],
     CFBundleVersion=version,
-    DTPlatformName="iphoneos",
-    DTSDKName="iphoneos" + sdk,
+    DTPlatformName=platform,
+    DTSDKName=platform + sdk,
     DTSDKBuild=sdk_build,
     LSRequiresIPhoneOS=True,
     MinimumOSVersion=minimum_ios,
     NSBonjourServices=["_maxmusic._tcp"],
-    NSBluetoothAlwaysUsageDescription="SoundShare utilise le Bluetooth pour détecter les appareils proches et diffuser le son en l’absence de réseau commun.",
-    NSLocalNetworkUsageDescription="SoundShare relie les appareils à proximité et synchronise leur lecture sur le réseau local ou en Wi-Fi direct.",
+    NSBluetoothAlwaysUsageDescription="SoundShare uses Bluetooth to find nearby devices and share audio without a common network.",
+    NSLocalNetworkUsageDescription="SoundShare connects nearby devices and synchronizes playback over the local network or direct Wi-Fi.",
     UIApplicationSceneManifest={"UIApplicationSupportsMultipleScenes": False},
     UIBackgroundModes=["audio", "bluetooth-central", "bluetooth-peripheral"],
     UIDeviceFamily=[1, 2],
@@ -140,7 +158,15 @@ PY
 /usr/bin/strip -x "$bundle/$music_name"
 /usr/bin/codesign --force --sign - "$bundle"
 /usr/bin/codesign --verify --deep --strict "$bundle"
-[[ "$(/usr/bin/lipo -archs "$bundle/$music_name")" == arm64 ]]
+[[ "$(/usr/bin/lipo -archs "$bundle/$music_name")" == "$arch" ]]
+if [[ "$platform" == iphonesimulator ]]; then
+    /usr/bin/vtool -show-build "$bundle/$music_name" | /usr/bin/grep -Eq 'platform[[:space:]]+IOSSIMULATOR$'
+    simulator_app="$output_dir/$music_name-Simulator.app"
+    /usr/bin/ditto "$bundle" "$simulator_app"
+    /usr/bin/codesign --verify --deep --strict "$simulator_app"
+    print "Simulator app: $simulator_app"
+    exit 0
+fi
 /usr/bin/vtool -show-build "$bundle/$music_name" | /usr/bin/grep -Eq 'platform[[:space:]]+IOS$'
 
 (
@@ -159,6 +185,8 @@ with ZipFile(path) as ipa:
     plist = loads(ipa.read(folder + "Info.plist"))
     expected = {
         "UIDeviceFamily": [1, 2],
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": ["en", "fr"],
         "CFBundleShortVersionString": version,
         "CFBundleDisplayName": name,
         "CFBundleExecutable": name,
@@ -168,13 +196,13 @@ with ZipFile(path) as ipa:
         "UIBackgroundModes": ["audio", "bluetooth-central", "bluetooth-peripheral"],
     }
     if any(plist.get(key) != value for key, value in expected.items()):
-        raise SystemExit("Métadonnées incompatibles avec une IPA iPhone et iPad.")
+        raise SystemExit("Incompatible metadata for an iPhone and iPad IPA.")
     if not plist.get("NSBluetoothAlwaysUsageDescription"):
-        raise SystemExit("Motif Bluetooth SoundShare absent.")
+        raise SystemExit("SoundShare Bluetooth usage description is missing.")
     for key in ("CFBundleIcons", "CFBundleIcons~ipad"):
         icon = plist.get(key, {}).get("CFBundlePrimaryIcon", {})
         if icon.get("CFBundleIconName") != name:
-            raise SystemExit(f"Icône MaxMusic manquante dans {key}.")
+            raise SystemExit(f"Missing MaxMusic icon in {key}.")
     required = [
         "Assets.car", name, name + "Mark.png",
         name + "60x60@2x.png", name + "76x76@2x~ipad.png",
@@ -186,12 +214,12 @@ with ZipFile(path) as ipa:
         ]
     bundle_files = set(ipa.namelist())
     if not {folder + file for file in required} <= bundle_files:
-        raise SystemExit("Un élément du bundle est manquant.")
+        raise SystemExit("A required bundle file is missing.")
     if edition == "public" and any(
         file.startswith((folder + "PythonRuntime/", folder + "Frameworks/"))
         for file in bundle_files
     ):
-        raise SystemExit("Une dépendance privée est présente dans l’IPA publique.")
+        raise SystemExit("A private dependency is present in the public IPA.")
 PY
 suffix=""
 if [[ "$edition" == public ]]; then suffix="-public"; fi
@@ -201,4 +229,4 @@ pending_output=$(/usr/bin/mktemp "$output_dir/.$music_name-iOS-$version.XXXXXXXX
 /usr/bin/cmp -s "$stage/$music_name-iOS.ipa" "$pending_output"
 /bin/chmod 644 "$pending_output"
 /bin/mv -f -- "$pending_output" "$output"
-print "IPA iPhone et iPad : $output"
+print "iPhone and iPad IPA: $output"

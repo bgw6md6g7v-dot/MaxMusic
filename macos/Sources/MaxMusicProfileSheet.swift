@@ -18,9 +18,9 @@ struct MaxMusicProfileButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(ProfileButtonStyle())
-        .accessibilityLabel("Afficher mon profil")
+        .accessibilityLabel(String(localized: "Show My Profile"))
         .accessibilityValue(nearby.profile.name)
-        .help("Afficher mon profil")
+        .help(String(localized: "Show My Profile"))
     }
 }
 
@@ -33,7 +33,7 @@ struct MaxMusicProfileSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Compte MaxMusic")
+            Text(String(localized: "MaxMusic Account"))
                 .font(.system(size: 22, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 16)
@@ -43,7 +43,7 @@ struct MaxMusicProfileSheet: View {
                 SoundShareAvatar(profile: nearby.profile, size: 66)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(nearby.profile.name).font(.title2.weight(.semibold)).lineLimit(1)
-                    Text("Profil local").font(.callout).foregroundStyle(.secondary)
+                    Text(String(localized: "Local Profile")).font(.callout).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 18)
@@ -51,15 +51,15 @@ struct MaxMusicProfileSheet: View {
             .padding(.bottom, 24)
 
             VStack(spacing: 0) {
-                profileAction("Informations du profil", action: { editsProfile = true })
+                profileAction(String(localized: "Profile Details"), action: { editsProfile = true })
                 Divider().padding(.leading, 14)
-                profileAction("Amis SoundShare", detail: nearby.friends.count.formatted(),
+                profileAction(String(localized: "SoundShare Friends"), detail: nearby.friends.count.formatted(),
                               action: { showsFriends = true })
             }
             .background(.primary.opacity(0.055), in: .rect(cornerRadius: 9))
             .padding(.horizontal, 16)
 
-            Text("SoundShare utilise ce nom pour te présenter aux appareils à proximité.")
+            Text(String(localized: "SoundShare uses this name to identify you to nearby devices."))
                 .font(.callout).foregroundStyle(.secondary)
                 .padding(.horizontal, 18)
                 .padding(.top, 18)
@@ -67,7 +67,7 @@ struct MaxMusicProfileSheet: View {
             Spacer(minLength: 0)
             HStack {
                 Spacer()
-                Button("Terminé") { dismiss() }
+                Button(String(localized: "Done")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 16)
@@ -110,10 +110,10 @@ private struct MaxMusicProfileFriends: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("Amis SoundShare").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(String(localized: "SoundShare Friends")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             if nearby.friends.isEmpty {
-                ContentUnavailableView("Aucun ami enregistré", systemImage: "person.2",
-                                       description: Text("Les amis ajoutés dans SoundShare apparaissent ici."))
+                ContentUnavailableView(String(localized: "No Saved Friends"), systemImage: "person.2",
+                                       description: Text(String(localized: "Friends you add in SoundShare appear here.")))
             } else {
                 List(nearby.friends) { friend in
                     HStack(spacing: 10) {
@@ -125,7 +125,7 @@ private struct MaxMusicProfileFriends: View {
             }
             HStack {
                 Spacer()
-                Button("Terminé") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(String(localized: "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(16)

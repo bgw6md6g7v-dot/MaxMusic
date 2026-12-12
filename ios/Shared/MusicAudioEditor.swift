@@ -13,15 +13,15 @@ enum MusicAudioEditor {
 
         var errorDescription: String? {
             switch self {
-            case .noAudio: return "Ce fichier ne contient pas de piste audio lisible."
-            case .noCut: return "Ajoutez au moins un passage à retirer."
-            case .invalidRange: return "Chaque passage doit avoir un début et une fin dans la durée du titre."
-            case .overlappingRanges: return "Deux passages à retirer se chevauchent."
-            case .entireTrack: return "Gardez au moins une partie du titre."
-            case .occupiedDestination: return "Le fichier de destination existe déjà."
-            case .incompleteRead: return "La lecture s’est interrompue avant la fin d’un passage."
-            case .missingConverter: return "Ce format nécessite FFmpeg pour être découpé."
-            case .incompatibleContainer: return "Le format du téléchargement ne peut pas être découpé."
+            case .noAudio: return String(localized: "This file does not contain a playable audio track.")
+            case .noCut: return String(localized: "Add at least one section to remove.")
+            case .invalidRange: return String(localized: "Each section must start and end within the track.")
+            case .overlappingRanges: return String(localized: "Two sections overlap.")
+            case .entireTrack: return String(localized: "Keep at least part of the track.")
+            case .occupiedDestination: return String(localized: "The destination file already exists.")
+            case .incompleteRead: return String(localized: "Playback stopped before the end of a section.")
+            case .missingConverter: return String(localized: "This format requires FFmpeg for editing.")
+            case .incompatibleContainer: return String(localized: "This download format cannot be edited.")
             }
         }
     }

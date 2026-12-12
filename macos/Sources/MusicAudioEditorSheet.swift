@@ -35,7 +35,7 @@ struct MusicAudioEditorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             VStack(alignment: .leading, spacing: 4) {
-                Label("Découper l’audio", systemImage: "scissors")
+                Label(String(localized: "Trim Audio"), systemImage: "scissors")
                     .font(.title3.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Text(title)
@@ -56,13 +56,13 @@ struct MusicAudioEditorSheet: View {
             HStack(spacing: 10) {
                 if pendingSave != nil {
                     ProgressView().controlSize(.small)
-                    Text("Enregistrement…").foregroundStyle(.secondary)
+                    Text(String(localized: "Saving…")).foregroundStyle(.secondary)
                 } else if original?.cuts.isEmpty == false {
-                    Button("Restaurer l’original", action: restoreOriginal)
+                    Button(String(localized: "Restore Original"), action: restoreOriginal)
                         .musicActionStyle()
                 }
                 Spacer(minLength: 0)
-                Button(original == nil ? "Fermer" : "Annuler") {
+                Button(original == nil ? String(localized: "Close") : String(localized: "Cancel")) {
                     preview?.stop()
                     finish(nil)
                 }
@@ -70,7 +70,7 @@ struct MusicAudioEditorSheet: View {
                 .keyboardShortcut(.cancelAction)
                 .disabled(pendingSave != nil)
                 if let original {
-                    Button("Enregistrer") {
+                    Button(String(localized: "Save")) {
                         preview?.stop()
                         pendingSave = cuts
                     }
@@ -125,8 +125,8 @@ struct MusicAudioEditorSheet: View {
                     try await save(cuts)
                 }
                 if !Task.isCancelled {
-                    finish(cuts.isEmpty ? "Original restauré · appliqué à la prochaine lecture" :
-                        "Découpe enregistrée · appliquée à la prochaine lecture")
+                    finish(cuts.isEmpty ? String(localized: "Original restored. Applies on next playback.") :
+                        String(localized: "Edit saved. Applies on next playback."))
                 }
             } catch {
                 if !Task.isCancelled { message = error.localizedDescription }
@@ -139,11 +139,11 @@ struct MusicAudioEditorSheet: View {
             if let original {
                 editor(for: original.duration)
             } else if !downloaded {
-                Label(playlists.isEmpty ? "Ajoute le titre à une playlist, puis télécharge-la." :
-                    "Télécharge le titre depuis une playlist pour découper l’audio.", systemImage: "arrow.down.circle")
+                Label(playlists.isEmpty ? String(localized: "Add the song to a playlist, then download the playlist.") :
+                    String(localized: "Download the song from a playlist to edit the audio."), systemImage: "arrow.down.circle")
                     .fixedSize(horizontal: false, vertical: true)
             } else if message == nil {
-                ProgressView("Lecture de la durée…")
+                ProgressView(String(localized: "Reading duration…"))
                     .controlSize(.small)
             }
 
@@ -167,17 +167,17 @@ struct MusicAudioEditorSheet: View {
                 .musicPanel(cornerRadius: 10)
 
             HStack(spacing: 10) {
-                timeField("Début", text: $draftStart)
-                timeField("Fin", text: $draftEnd)
+                timeField(String(localized: "Start"), text: $draftStart)
+                timeField(String(localized: "End"), text: $draftEnd)
                 Spacer(minLength: 6)
                 if let range {
-                    Text("Sélection · \(Self.format(range.end - range.start))")
+                    Text(String(localized: "Selection · \(Self.format(range.end - range.start))"))
                         .foregroundStyle(.secondary)
                 }
             }
             .font(.callout.monospacedDigit())
             if range == nil {
-                Label("Saisis un début et une fin dans la durée du titre.", systemImage: "exclamationmark.circle")
+                Label(String(localized: "Enter a start and end time within the track."), systemImage: "exclamationmark.circle")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -187,20 +187,20 @@ struct MusicAudioEditorSheet: View {
             }
 
             HStack(spacing: 8) {
-                Button("Retirer la sélection", systemImage: "scissors") {
+                Button(String(localized: "Remove Selection"), systemImage: "scissors") {
                     apply(range, keeping: false, duration: duration)
                 }
                 .musicActionStyle()
                 .disabled(range == nil)
-                .help("Retirer le passage entre les deux repères")
-                Button("Garder la sélection", systemImage: "crop") {
+                .help(String(localized: "Remove the section between the two markers"))
+                Button(String(localized: "Keep Selection"), systemImage: "crop") {
                     apply(range, keeping: true, duration: duration)
                 }
                 .musicActionStyle()
                 .disabled(range == nil)
-                .help("Retirer ce qui précède et suit la sélection")
+                .help(String(localized: "Remove everything before and after the selection"))
                 Spacer(minLength: 4)
-                Text("Restant · \(Self.format(remaining(in: duration)))")
+                Text(String(localized: "Remaining · \(Self.format(remaining(in: duration)))"))
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .fixedSize()
@@ -208,7 +208,7 @@ struct MusicAudioEditorSheet: View {
 
             if !cuts.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Passages retirés")
+                    Text(String(localized: "Removed Sections"))
                         .font(.callout.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     ForEach(cuts.indices, id: \.self) { index in
                         cutRow(cuts[index])
@@ -232,7 +232,7 @@ struct MusicAudioEditorSheet: View {
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 92)
-                .help("Saisir des secondes ou un minutage tel que 1:15,250")
+                .help(String(localized: "Enter seconds or a time such as 1:15.250"))
         }
     }
 
@@ -261,11 +261,11 @@ struct MusicAudioEditorSheet: View {
                 if peaks.isEmpty {
                     switch waveform {
                     case .loading:
-                        ProgressView("Forme d’onde…").controlSize(.small)
+                        ProgressView(String(localized: "Loading waveform…")).controlSize(.small)
                             .padding(5).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                             .allowsHitTesting(false)
                     case .unavailable:
-                        Text("Forme d’onde indisponible")
+                        Text(String(localized: "Waveform Unavailable"))
                             .font(.caption).foregroundStyle(.secondary)
                             .padding(5).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                             .allowsHitTesting(false)
@@ -299,7 +299,7 @@ struct MusicAudioEditorSheet: View {
                     .font(.callout.monospacedDigit())
             }
             .buttonStyle(.borderless)
-            .help("Sélectionner les repères de ce passage pour les modifier")
+            .help(String(localized: "Select the markers for this section to adjust them"))
             Spacer(minLength: 0)
             Button {
                 preview?.stop()
@@ -307,17 +307,17 @@ struct MusicAudioEditorSheet: View {
                 if selectedCut == cut { selectedCut = nil }
                 message = nil
             } label: {
-                Label("Annuler le retrait du passage", systemImage: "arrow.uturn.backward")
+                Label(String(localized: "Undo Section Removal"), systemImage: "arrow.uturn.backward")
                     .labelStyle(.iconOnly)
             }
             .buttonStyle(.borderless)
-            .help("Annuler le retrait de \(Self.format(cut.start)) à \(Self.format(cut.end))")
+            .help(String(localized: "Undo removal from \(Self.format(cut.start)) to \(Self.format(cut.end))"))
         }
         .padding(.vertical, 2)
     }
 
     private var playlistReferences: some View {
-        DisclosureGroup("Playlists associées (\(playlists.count))") {
+        DisclosureGroup(String(localized: "Related Playlists (\(playlists.count))")) {
             ForEach(playlists) { playlist in
                 Button {
                     preview?.stop()
@@ -328,7 +328,7 @@ struct MusicAudioEditorSheet: View {
                         .padding(.vertical, 2)
                 }
                 .buttonStyle(.borderless)
-                .help("Ouvrir la playlist « \(playlist.name) »")
+                .help(String(localized: "Open playlist “\(playlist.name)”"))
             }
         }
         .font(.callout)
@@ -382,7 +382,7 @@ struct MusicAudioEditorSheet: View {
         preview?.stop()
         do {
             try restore()
-            finish("Original restauré · appliqué à la prochaine lecture")
+            finish(String(localized: "Original restored. Applies on next playback."))
         } catch {
             message = error.localizedDescription
         }
@@ -524,7 +524,7 @@ private struct AudioTrimHandle: View {
     @GestureState private var dragOrigin: Double?
 
     var body: some View {
-        let title = isStart ? "Début de la sélection" : "Fin de la sélection"
+        let title = isStart ? String(localized: "Start of Selection") : String(localized: "End of Selection")
         ZStack(alignment: isStart ? .trailing : .leading) {
             Capsule()
                 .fill(MaxMusicPalette.accent)
@@ -601,7 +601,7 @@ private struct AudioTrimTransport: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
-                Button(preview.isPlaying ? "Arrêter l’écoute" : "Écouter la sélection",
+                Button(preview.isPlaying ? String(localized: "Stop Preview") : String(localized: "Preview Selection"),
                        systemImage: preview.isPlaying ? "stop.fill" : "play.fill") {
                     if preview.isPlaying {
                         preview.stop()
@@ -610,19 +610,19 @@ private struct AudioTrimTransport: View {
                     }
                 }
                 .disabled(!preview.isPlaying && selection == nil)
-                Button(cuts.isEmpty ? "Écouter l’original" : "Écouter le résultat", systemImage: "waveform") {
+                Button(cuts.isEmpty ? String(localized: "Preview Original") : String(localized: "Preview Edit"), systemImage: "waveform") {
                     let audibleEnd = cuts.last.flatMap { $0.end == duration ? $0.start : nil } ?? duration
                     let time = preview.currentTime < audibleEnd ? preview.currentTime : 0
                     preview.toggle(from: time, to: duration, skipping: cuts)
                 }
                 .disabled(preview.isPlaying)
-                .help("Cliquer dans la forme d’onde pour choisir une position d’écoute")
+                .help(String(localized: "Click the waveform to choose a playback position"))
                 Spacer(minLength: 4)
                 let time = MusicAudioEditorSheet.format(preview.currentTime, precise: false)
                 Text("\(time) / \(MusicAudioEditorSheet.format(duration, precise: false))")
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel("Position \(time) dans l’original")
+                    .accessibilityLabel(String(localized: "Position \(time) in the original"))
             }
             if let error = preview.error {
                 Label(error, systemImage: "speaker.slash")

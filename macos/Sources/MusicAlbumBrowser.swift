@@ -24,17 +24,17 @@ struct MusicAlbumBrowser<PlaylistRows: View, PlaylistDetail: View>: View {
                 playlistDetail()
             } else if let opened = groups.first(where: { $0.id == openedID }) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Button("Albums et playlists", systemImage: "chevron.left") { openedID = nil }
+                    Button(String(localized: "Albums and Playlists"), systemImage: "chevron.left") { openedID = nil }
                         .buttonStyle(.borderless)
                     HStack {
                         Text(opened.name).font(.headline).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        Button("Lire l’album", systemImage: "play.fill") { music.playCollection(opened.tracks) }
+                        Button(String(localized: "Play Album"), systemImage: "play.fill") { music.playCollection(opened.tracks) }
                     }
                     albumTracks(opened)
                 }
             } else {
-                MusicListRows(title: "Albums et playlists") {
+                MusicListRows(title: String(localized: "Albums and Playlists")) {
                     Section {
                         albumRows
                     } header: {
@@ -53,17 +53,17 @@ struct MusicAlbumBrowser<PlaylistRows: View, PlaylistDetail: View>: View {
 
     @ViewBuilder private var albumRows: some View {
         if loading && groups.isEmpty {
-            ProgressView("Lecture des albums…")
+            ProgressView(String(localized: "Loading albums…"))
                 .controlSize(.small)
                 .musicListRow()
         } else if groups.isEmpty {
-            Text("Aucun album")
+            Text(String(localized: "No Albums"))
                 .foregroundStyle(.secondary)
                 .musicListRow()
         } else {
             ForEach(groups) { album in
                 let count = album.tracks.count
-                let detail = count == 1 ? "1 titre" : "\(count) titres"
+                let detail = count == 1 ? String(localized: "1 song") : String(localized: "\(count) songs")
                 Button { openedID = album.id } label: {
                     MusicListRowLabel(title: album.name, showsDisclosure: true) {
                         MusicListGlyph(symbol: "square.stack")
@@ -100,10 +100,10 @@ struct MusicAlbumBrowser<PlaylistRows: View, PlaylistDetail: View>: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Lire \(track.title)")
+                .accessibilityLabel(String(localized: "Play \(track.title)"))
                 .contextMenu {
-                    Button("Lire ensuite", action: { music.playNext(track) })
-                    Button("Ajouter à la file", action: { music.addToQueue(track) })
+                    Button(String(localized: "Play Next"), action: { music.playNext(track) })
+                    Button(String(localized: "Add to Queue"), action: { music.addToQueue(track) })
                 }
                 .musicListRow()
             }

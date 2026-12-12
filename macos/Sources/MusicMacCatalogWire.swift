@@ -10,10 +10,10 @@ enum MusicMacCatalogWire {
 
         var errorDescription: String? {
             switch self {
-            case .pairCode: "Ce code de connexion MaxMusic est invalide."
-            case .pairingUnavailable: "Le Trousseau est indisponible."
-            case .network: "Vérifie que le catalogue est ouvert sur le Mac et que les appareils sont sur le même réseau."
-            case .invalidResponse: "Le Mac a transmis une réponse illisible."
+            case .pairCode: String(localized: "This MaxMusic connection code is invalid.")
+            case .pairingUnavailable: String(localized: "Keychain is unavailable.")
+            case .network: String(localized: "Make sure the catalog is open on the Mac and both devices are on the same network.")
+            case .invalidResponse: String(localized: "The Mac sent an unreadable response.")
             case .remote(let message): message
             }
         }

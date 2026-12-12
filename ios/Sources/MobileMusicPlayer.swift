@@ -167,7 +167,7 @@ final class MobileMusicPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate
         self.catalogID = catalogID
         onlineDownloadURL = downloadURL
         let filename = url.deletingPathExtension().lastPathComponent
-        onlineTitle = title ?? (filename.isEmpty ? "Audio en ligne" : filename)
+        onlineTitle = title ?? (filename.isEmpty ? String(localized: "Online audio") : filename)
         isLoadingOnline = true
         onlineFailure = nil
         onlineStatus = item.observe(\.status, options: [.initial, .new]) { [weak self] observed, _ in
@@ -205,7 +205,7 @@ final class MobileMusicPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate
             publishNowPlaying()
         case .failed:
             stop()
-            onlineFailure = "Le flux audio est indisponible ou son format n’est pas reconnu."
+            onlineFailure = String(localized: "The audio stream is unavailable or uses an unsupported format.")
         default: break
         }
     }
@@ -391,8 +391,8 @@ final class MobileMusicPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate
         guard let player, ObjectIdentifier(player) == identifier, onlineFailure == nil else { return }
         let shared = sharingPrepared || hasSharedSession?() == true
         pause()
-        Self.log.error("Lecture locale arrêtée avant la fin (AVAudioPlayer).")
-        onlineFailure = "Le fichier audio a interrompu sa lecture."
+        Self.log.error("Local playback ended early (AVAudioPlayer).")
+        onlineFailure = String(localized: "The audio file stopped playing.")
         if shared { sharedOutputInterrupted?() }
     }
 

@@ -199,7 +199,7 @@ final class MusicOfflineDownloads: ObservableObject {
 
         let failed = pending.failures > 0
         finish(pending, phase: failed ? .failed : .completed,
-               message: failed ? "Certains titres n’ont pas pu être téléchargés." : nil)
+               message: failed ? String(localized: "Some tracks could not be downloaded.") : nil)
     }
 
     private func begin(_ track: MusicTrack, stagedAt staging: URL, limit: Int,
@@ -297,12 +297,12 @@ struct MusicOfflineStore: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .busy: "Annule le téléchargement avant de retirer des titres."
-            case .unsafeDirectory: "Le dossier audio hors ligne contient une entrée inattendue."
-            case .invalidAudio: "Le fichier audio téléchargé est incomplet ou illisible."
-            case .quota: "Le stockage hors ligne est plein. Retire des titres avant de reprendre."
-            case .missingOriginal: "Le fichier original n’est plus disponible hors ligne."
-            case .editing: "Une découpe audio est déjà en cours."
+            case .busy: String(localized: "Cancel the download before removing tracks.")
+            case .unsafeDirectory: String(localized: "The offline audio folder contains an unexpected item.")
+            case .invalidAudio: String(localized: "The downloaded audio file is incomplete or unreadable.")
+            case .quota: String(localized: "Offline storage is full. Remove tracks before resuming.")
+            case .missingOriginal: String(localized: "The original file is no longer available offline.")
+            case .editing: String(localized: "An audio edit is already in progress.")
             }
         }
     }
@@ -513,7 +513,7 @@ struct MusicOfflineStore: Sendable {
         let id = "local-" + UUID().uuidString.lowercased()
         _ = try commit(staging: staging, trackID: id, byteLimit: limit)
         let name = source.deletingPathExtension().lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
-        return .init(id: id, title: name.isEmpty ? "Titre importé" : String(name.prefix(300)),
+        return .init(id: id, title: name.isEmpty ? String(localized: "Imported Track") : String(name.prefix(300)),
                      artist: nil, duration: duration)
     }
 

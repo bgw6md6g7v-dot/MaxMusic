@@ -3,6 +3,13 @@ import Foundation
 enum MusicSearchScope: String, CaseIterable {
     case tracks = "Titres"
     case playlists = "Playlists"
+
+    var title: String {
+        switch self {
+        case .tracks: String(localized: "Tracks")
+        case .playlists: "Playlists"
+        }
+    }
 }
 
 struct MusicYouTubePlaylist: Identifiable {

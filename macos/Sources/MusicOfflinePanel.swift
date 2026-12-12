@@ -27,16 +27,16 @@ struct MusicOfflinePanel: View {
                 if current.phase == .downloading {
                     ProgressView(value: Double(current.completed), total: Double(max(1, current.total)))
                         .frame(width: 62)
-                        .accessibilityLabel("Progression du téléchargement")
+                        .accessibilityLabel(String(localized: "Download Progress"))
                 }
-                Button("Annuler", action: cancel).help("Annuler le téléchargement")
+                Button(String(localized: "Cancel"), action: cancel).help(String(localized: "Cancel Download"))
             } else if available < playlist.tracks.count {
-                Button(available == 0 ? "Télécharger" : "Compléter", action: download)
+                Button(available == 0 ? String(localized: "Download") : String(localized: "Download Remaining Tracks"), action: download)
                     .disabled(offline.progress?.isBusy == true)
-                    .help("Conserver les titres sur ce Mac pour les lire sans connexion")
+                    .help(String(localized: "Keep the tracks on this Mac to play them offline"))
             }
             if available > 0 && offline.progress?.isBusy != true {
-                musicIcon("Retirer les téléchargements", symbol: "trash") { confirmRemoval = true }
+                musicIcon(String(localized: "Remove Downloads"), symbol: "trash") { confirmRemoval = true }
             }
         }
         .padding(.horizontal, 10)
@@ -48,24 +48,24 @@ struct MusicOfflinePanel: View {
                 refreshAvailability()
             }
         }
-        .confirmationDialog("Retirer les fichiers hors ligne ?", isPresented: $confirmRemoval, titleVisibility: .visible) {
-            Button("Retirer les fichiers", role: .destructive) { remove(); refreshAvailability() }
+        .confirmationDialog(String(localized: "Remove Offline Files?"), isPresented: $confirmRemoval, titleVisibility: .visible) {
+            Button(String(localized: "Remove Files"), role: .destructive) { remove(); refreshAvailability() }
         } message: {
-            Text("Les titres restent dans la bibliothèque. La copie hors ligne est commune aux playlists qui utilisent les mêmes titres.")
+            Text(String(localized: "Tracks stay in the library. Playlists with the same tracks share the offline copy."))
         }
     }
 
     private var status: String {
         if let current {
             switch current.phase {
-            case .queued: return "Téléchargement en attente"
-            case .downloading: return "\(current.completed) sur \(current.total) téléchargés"
-            case .failed: return current.message ?? "Téléchargement incomplet"
+            case .queued: return String(localized: "Download Pending")
+            case .downloading: return String(localized: "\(current.completed) of \(current.total) downloaded")
+            case .failed: return current.message ?? String(localized: "Download Incomplete")
             case .completed, .cancelled: break
             }
         }
-        if available == playlist.tracks.count { return "Disponible hors ligne" }
-        return available == 0 ? "Non téléchargée" : "\(available) titres sur \(playlist.tracks.count) hors ligne"
+        if available == playlist.tracks.count { return String(localized: "Available Offline") }
+        return available == 0 ? String(localized: "Not Downloaded") : String(localized: "\(available) of \(playlist.tracks.count) tracks offline")
     }
 
     private func refreshAvailability() {

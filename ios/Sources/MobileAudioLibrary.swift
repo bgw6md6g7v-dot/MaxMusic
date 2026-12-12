@@ -49,14 +49,14 @@ enum MobileLibraryError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedAudio: "Ce format audio ne peut pas être lu sur cet appareil."
-        case .unavailableFile: "Ce fichier audio est indisponible."
-        case .invalidDownload: "Ce lien HTTPS ne fournit pas un fichier audio téléchargeable."
-        case .downloadTooLarge: "Ce fichier dépasse la limite de 128 Mio par téléchargement."
-        case .downloadBusy: "Un téléchargement est déjà en cours."
-        case .playlistNameInvalid: "Saisis un nom de playlist de 1 à 80 caractères."
-        case .playlistUnavailable: "Cette playlist n’est plus disponible."
-        case .playlistFull: "La limite de playlists ou de titres est atteinte."
+        case .unsupportedAudio: String(localized: "This device cannot play this audio format.")
+        case .unavailableFile: String(localized: "This audio file is unavailable.")
+        case .invalidDownload: String(localized: "This HTTPS link does not provide a downloadable audio file.")
+        case .downloadTooLarge: String(localized: "This file exceeds the 128 MiB download limit.")
+        case .downloadBusy: String(localized: "A download is already in progress.")
+        case .playlistNameInvalid: String(localized: "Enter a playlist name between 1 and 80 characters.")
+        case .playlistUnavailable: String(localized: "This playlist is no longer available.")
+        case .playlistFull: String(localized: "The playlist or track limit has been reached.")
         }
     }
 }
@@ -83,7 +83,7 @@ enum MobilePlaylistItem: Identifiable, Codable, Equatable, Sendable {
             }) else { return nil }
             return .youtubeVideo(id: id, title: MobileAudioStore.clean(title, limit: 160) ?? "YouTube")
         case .catalogAudio(let id, let title):
-            return .catalogAudio(id: id, title: MobileAudioStore.clean(title, limit: 160) ?? "Audio en ligne")
+            return .catalogAudio(id: id, title: MobileAudioStore.clean(title, limit: 160) ?? "Online audio")
         }
     }
 }
@@ -134,7 +134,7 @@ actor MobileAudioStore {
                 defer { if hasScope { source.stopAccessingSecurityScopedResource() } }
                 let title = source.deletingPathExtension().lastPathComponent
                 let ext = source.pathExtension.lowercased()
-                let track = MobileTrack(id: UUID(), title: Self.clean(title, limit: 160) ?? "Piste audio",
+                let track = MobileTrack(id: UUID(), title: Self.clean(title, limit: 160) ?? "Audio track",
                                         fileExtension: MobileTrack.validExtension(ext) ?? "")
                 let destination = originalAudioURL(for: track)
                 let coordinator = NSFileCoordinator()
@@ -193,7 +193,7 @@ actor MobileAudioStore {
         var catalog = try tracks()
         let displayName = Self.clean(title, limit: 160)
             ?? Self.clean(transfer.filename, limit: 160)
-            ?? "Piste audio"
+            ?? "Audio track"
         let track = MobileTrack(id: UUID(), title: displayName, fileExtension: transfer.fileExtension,
                                 attribution: Self.clean(attribution, limit: 700), catalogID: catalogID)
         let destination = originalAudioURL(for: track)

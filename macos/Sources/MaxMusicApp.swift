@@ -19,23 +19,23 @@ struct MaxMusicApp: App {
         Settings { MaxMusicSettingsScene(delegate: delegate) }
             .commands {
                 CommandGroup(replacing: .newItem) {}
-                CommandMenu("Compte") {
-                    Button("Afficher mon profil") { delegate.perform(.profile) }
-                    Button("Modifier mon profil…") { delegate.perform(.editProfile) }
+                CommandMenu(String(localized: "Account")) {
+                    Button(String(localized: "Show My Profile")) { delegate.perform(.profile) }
+                    Button(String(localized: "Edit My Profile…")) { delegate.perform(.editProfile) }
                 }
                 CommandGroup(after: .toolbar) {
-                    Button("Ouvrir MaxMusic") { delegate.showPlayer() }.keyboardShortcut("1")
-                    Button("Morceaux") { delegate.perform(.songs) }
-                    Button("Rechercher") { delegate.perform(.search) }.keyboardShortcut("f")
+                    Button(String(localized: "Open MaxMusic")) { delegate.showPlayer() }.keyboardShortcut("1")
+                    Button(String(localized: "Songs")) { delegate.perform(.songs) }
+                    Button(String(localized: "Search")) { delegate.perform(.search) }.keyboardShortcut("f")
                     Button("Playlists") { delegate.perform(.playlists) }.keyboardShortcut("2")
-                    Button("Favoris") { delegate.perform(.favorites) }.keyboardShortcut("3")
-                    Button("Récents") { delegate.perform(.history) }.keyboardShortcut("4")
-                    Button("File d’attente") { delegate.perform(.queue) }.keyboardShortcut("5")
-                    Button("Paroles synchronisées…") { delegate.perform(.lyrics) }.keyboardShortcut("l", modifiers: [.command, .option])
+                    Button(String(localized: "Favorites")) { delegate.perform(.favorites) }.keyboardShortcut("3")
+                    Button(String(localized: "Recently Played")) { delegate.perform(.history) }.keyboardShortcut("4")
+                    Button(String(localized: "Queue")) { delegate.perform(.queue) }.keyboardShortcut("5")
+                    Button(String(localized: "Synced Lyrics…")) { delegate.perform(.lyrics) }.keyboardShortcut("l", modifiers: [.command, .option])
                     Divider()
-                    Button("Basculer le mini-lecteur") { delegate.perform(.miniPlayer) }.keyboardShortcut("m", modifiers: [.command, .shift])
+                    Button(String(localized: "Toggle MiniPlayer")) { delegate.perform(.miniPlayer) }.keyboardShortcut("m", modifiers: [.command, .shift])
                     Button("SoundShare") { delegate.perform(.soundShare) }
-                    Button("Catalogue sur iPhone et iPad…") { delegate.perform(.mobileBridge) }
+                    Button(String(localized: "Catalog on iPhone and iPad…")) { delegate.perform(.mobileBridge) }
                 }
             }
     }
@@ -62,7 +62,9 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
             NSApp.terminate(nil)
             return
         }
-        if arguments.count == 3, ["--check-player", "--verify-macos"].contains(arguments[1]) {
+        let verificationArguments = arguments.count == 3
+            || (arguments.count == 5 && arguments[3] == "-AppleLanguages")
+        if verificationArguments, ["--check-player", "--verify-macos"].contains(arguments[1]) {
             runFixture(at: URL(fileURLWithPath: arguments[2], isDirectory: true), visible: arguments[1] == "--verify-macos")
             return
         }
@@ -79,17 +81,17 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
 
     private func installMenus() {
         guard let main = NSApp.mainMenu else { return }
-        let library = addMenu("Bibliothèque", to: main)
-        addItem("Nouvelle playlist…", command: .newPlaylist, key: "n", modifiers: [.command, .shift], to: library)
-        addItem("Importer des fichiers audio…", command: .importAudio, key: "o", to: library)
+        let library = addMenu(String(localized: "Library"), to: main)
+        addItem(String(localized: "New Playlist…"), command: .newPlaylist, key: "n", modifiers: [.command, .shift], to: library)
+        addItem(String(localized: "Import Audio Files…"), command: .importAudio, key: "o", to: library)
 
-        let playback = addMenu("Lecture", to: main)
-        addItem("Lecture ou pause", action: #selector(togglePlayback), key: " ", modifiers: [.command, .shift], to: playback)
-        addItem("Titre précédent", action: #selector(previousTrack), to: playback)
-        addItem("Titre suivant", action: #selector(nextTrack), to: playback)
+        let playback = addMenu(String(localized: "Playback"), to: main)
+        addItem(String(localized: "Play or Pause"), action: #selector(togglePlayback), key: " ", modifiers: [.command, .shift], to: playback)
+        addItem(String(localized: "Previous Track"), action: #selector(previousTrack), to: playback)
+        addItem(String(localized: "Next Track"), action: #selector(nextTrack), to: playback)
         playback.addItem(.separator())
-        addItem("Inverser la lecture aléatoire", action: #selector(toggleShuffle), to: playback)
-        addItem("Changer le mode de répétition", action: #selector(cycleRepeat), to: playback)
+        addItem(String(localized: "Toggle Shuffle"), action: #selector(toggleShuffle), to: playback)
+        addItem(String(localized: "Change Repeat Mode"), action: #selector(cycleRepeat), to: playback)
     }
 
     private func addMenu(_ title: String, to main: NSMenu) -> NSMenu {
@@ -192,7 +194,7 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
                 openPlayer()
             } catch {
                 let alert = NSAlert(error: error)
-                alert.messageText = "La bibliothèque MaxMusic n’a pas pu être ouverte."
+                alert.messageText = String(localized: "Could not open the MaxMusic library.")
                 alert.runModal()
             }
         }
@@ -244,7 +246,7 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
         let playerWindow = NSWindow(contentRect: frame,
                                    styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                                    backing: .buffered, defer: false)
-        playerWindow.title = restoresFrame ? "MaxMusic" : "MaxMusic — Vérification"
+        playerWindow.title = restoresFrame ? "MaxMusic" : String(localized: "MaxMusic — Verification")
         playerWindow.titleVisibility = .hidden
         playerWindow.titlebarAppearsTransparent = true
         playerWindow.isReleasedWhenClosed = false
@@ -387,8 +389,8 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
         guard music?.offline.isEditing == true else { return .terminateNow }
         showPlayer()
         let alert = NSAlert()
-        alert.messageText = "Une découpe audio est en cours."
-        alert.informativeText = "Attendez la fin de l’enregistrement avant de quitter."
+        alert.messageText = String(localized: "An audio edit is in progress.")
+        alert.informativeText = String(localized: "Wait for the edit to finish saving before quitting.")
         alert.runModal()
         return .terminateCancel
     }
@@ -417,7 +419,7 @@ private struct MaxMusicSettingsScene: View {
         if let music = delegate.music {
             MusicSettingsView(music: music)
         } else {
-            ProgressView("Chargement de la bibliothèque…")
+            ProgressView(String(localized: "Loading library…"))
                 .frame(width: 650, height: 408)
         }
     }

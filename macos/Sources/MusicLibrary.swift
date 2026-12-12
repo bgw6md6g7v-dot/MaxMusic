@@ -438,13 +438,13 @@ final class MusicLibrary: ObservableObject {
                 let data = try file.read(upToCount: Self.maxPlaylistBytes + 1) ?? Data()
                 if data.count > Self.maxPlaylistBytes {
                     playlistsReadable = false
-                    self.error = "Le fichier de playlists dépasse 2 Mio. Son contenu est conservé."
+                    self.error = String(localized: "The playlists file exceeds 2 MiB. Its contents have been kept.")
                 } else {
                     playlists = try JSONDecoder().decode([MusicPlaylist].self, from: data)
                 }
             } catch {
                 playlistsReadable = false
-                self.error = "Les playlists enregistrées sont illisibles. Leur fichier est conservé."
+                self.error = String(localized: "The saved playlists cannot be read. Their file has been kept.")
             }
         }
     }
@@ -468,15 +468,15 @@ final class MusicLibrary: ObservableObject {
             let link = bareLink ? "https://" + text : text
             let video = MusicTools.canonicalVideoURL(link)
             if let id = MusicYouTubeSearch.playlistID(from: link), video == nil || scope == .playlists {
-                openYouTubePlaylist(MusicYouTubePlaylist(id: id, title: "Playlist YouTube", author: nil, trackCount: nil))
+                openYouTubePlaylist(MusicYouTubePlaylist(id: id, title: String(localized: "YouTube Playlist"), author: nil, trackCount: nil))
             } else if let video {
                 startSearch(SearchRequest(target: video, kind: .video))
             } else {
-                error = "Colle un lien YouTube vers un titre ou une playlist publique."
+                error = String(localized: "Paste a YouTube link to a public track or playlist.")
             }
         } else {
             guard text.count <= 160 else {
-                error = "La recherche est limitée à 160 caractères."
+                error = String(localized: "Search is limited to 160 characters.")
                 return
             }
             switch scope {
@@ -594,7 +594,7 @@ final class MusicLibrary: ObservableObject {
     private func enqueue(_ track: MusicTrack, first: Bool) {
         guard track.sourceURL != nil || track.isLocal else { return }
         guard queue.count < Self.maxQueueTracks else {
-            error = "La file d’attente est pleine. Retire un titre pour en ajouter un autre."
+            error = String(localized: "The queue is full. Remove a song to add another.")
             return
         }
         editQueue { $0.enqueue(track, first: first) }
@@ -658,7 +658,7 @@ final class MusicLibrary: ObservableObject {
                 if succeeded {
                     self.setExternalPosition(self.position().elapsed, playing: self.externalClock?.startedAt != nil)
                     self.externalClock?.looping = looping
-                } else { self.error = "La modification de la boucle n’a pas abouti." }
+                } else { self.error = String(localized: "Could not change the repeat mode.") }
             }
         }
     }
@@ -686,12 +686,12 @@ final class MusicLibrary: ObservableObject {
             onSharedOutputInterrupted()
             return
         }
-        applyAutomaticPause(failure: "La sortie Bluetooth a changé. La lecture a été arrêtée.")
+        applyAutomaticPause(failure: String(localized: "Playback stopped because the Bluetooth output changed."))
     }
 
     func pauseFromSystem() {
         if requestSharedPlayback?(false, false) != true {
-            applyAutomaticPause(failure: "La pause système a échoué. La lecture a été arrêtée.")
+            applyAutomaticPause(failure: String(localized: "Playback stopped because the system could not pause it."))
         }
     }
 
@@ -744,7 +744,7 @@ final class MusicLibrary: ObservableObject {
                 automaticPauseFailure = nil
                 playback = paused ? .paused(track) : .playing(track)
             } else {
-                pauseCommandFailed("La reprise de la lecture n’a pas abouti.")
+                pauseCommandFailed(String(localized: "Could not resume playback."))
             }
             return
         }
@@ -763,7 +763,7 @@ final class MusicLibrary: ObservableObject {
                     self.setExternalPosition(self.position().elapsed, playing: !paused)
                     self.playback = paused ? .paused(track) : .playing(track)
                 } else {
-                    self.pauseCommandFailed("La commande de lecture n’a pas abouti. Réessaie dans un instant.")
+                    self.pauseCommandFailed(String(localized: "The playback command failed. Try again in a moment."))
                 }
             }
         }
@@ -1079,7 +1079,7 @@ final class MusicLibrary: ObservableObject {
                     self.setExternalPosition(target, playing: self.externalClock?.startedAt != nil)
                     self.playbackPositionChanged.send()
                 } else if self.pendingSeek == nil {
-                    self.error = "Le déplacement dans le titre n’a pas abouti."
+                    self.error = String(localized: "Could not move to that position in the track.")
                 }
                 self.sendPendingSeek()
             }
@@ -1130,7 +1130,7 @@ final class MusicLibrary: ObservableObject {
                 self.volumeRequest = nil
                 guard self.playbackJob?.id == id, self.wantedPlayback?.id == id else { return }
                 if target != self.outputVolume { self.applyVolume() }
-                else if !succeeded { self.error = "Le réglage du volume n’a pas abouti." }
+                else if !succeeded { self.error = String(localized: "Could not adjust the volume.") }
             }
         }
     }
@@ -1186,7 +1186,7 @@ final class MusicLibrary: ObservableObject {
         guard let playlist = playlists.first(where: { $0.id == id }) else { return }
         if let active = playback.track, playlist.tracks.contains(where: { $0.id == active.id }),
            offline.file(for: active.id) != nil {
-            self.error = "Arrête le titre en cours avant de retirer sa copie hors ligne."
+            self.error = String(localized: "Stop the track before removing its offline copy.")
             return
         }
         do {
@@ -1213,19 +1213,19 @@ final class MusicLibrary: ObservableObject {
         }
         guard !closed, !Task.isCancelled else { return nil }
         guard !records.isEmpty else {
-            error = "Aucun fichier audio lisible n’a été importé. Vérifie le format et l’espace hors ligne."
+            error = String(localized: "No playable audio was imported. Check the format and available offline storage.")
             return nil
         }
         let currentNames = Set(playlists.map(\.name))
-        var name = "Importations audio"
+        var name = String(localized: "Imported Audio")
         var suffix = 2
         while currentNames.contains(name) {
-            name = "Importations audio (\(suffix))"
+            name = String(localized: "Imported Audio (\(suffix))")
             suffix += 1
         }
         committed = save(playlists + [.init(id: playlistID, name: name, tracks: records)])
         guard committed else { return nil }
-        if failures > 0 { error = "\(failures) fichier(s) audio n’ont pas pu être importés." }
+        if failures > 0 { error = String(localized: "Audio files not imported: \(failures).") }
         return playlistID
     }
 
@@ -1251,7 +1251,7 @@ final class MusicLibrary: ObservableObject {
     func importPlaylist(name: String, tracks: [MusicTrack], youtubePlaylistID: String? = nil) -> UUID? {
         guard !tracks.isEmpty, tracks.count <= MusicPlaylistTransfer.maximumTracks,
               tracks.allSatisfy({ $0.sourceURL != nil }) else {
-            error = "La playlist importée doit contenir entre 1 et 1 000 titres YouTube valides."
+            error = String(localized: "The imported playlist must contain 1 to 1,000 valid YouTube tracks.")
             return nil
         }
         let preference: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
@@ -1292,7 +1292,7 @@ final class MusicLibrary: ObservableObject {
               let track = location.track else { return false }
         let title = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, title.count <= 300 else {
-            error = "Choisis un titre de 1 à 300 caractères."
+            error = String(localized: "Choose a title between 1 and 300 characters.")
             return false
         }
         guard playlists[location.playlist].tracks[track].title != title else { return true }
@@ -1367,7 +1367,7 @@ final class MusicLibrary: ObservableObject {
         } catch {
             if artworkRequests[target] == request, !Task.isCancelled, !closed {
                 self.error = (error as? MusicArtworkError)?.errorDescription
-                    ?? "Impossible d’enregistrer la pochette."
+                    ?? String(localized: "Could not save the artwork.")
             }
             return false
         }
@@ -1425,13 +1425,13 @@ final class MusicLibrary: ObservableObject {
     private func playlistName(_ value: String, ignoring id: UUID? = nil) -> String? {
         let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 80 else {
-            error = "Choisis un nom de playlist de 1 à 80 caractères."
+            error = String(localized: "Choose a playlist name between 1 and 80 characters.")
             return nil
         }
         guard !playlists.contains(where: {
             $0.id != id && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
         }) else {
-            error = "Une playlist porte déjà ce nom."
+            error = String(localized: "A playlist already has that name.")
             return nil
         }
         return name
@@ -1440,13 +1440,13 @@ final class MusicLibrary: ObservableObject {
     @discardableResult
     private func save(_ value: [MusicPlaylist]) -> Bool {
         guard playlistsReadable else {
-            error = "L’enregistrement est suspendu pour préserver le fichier de playlists."
+            error = String(localized: "Saving is paused to preserve the playlists file.")
             return false
         }
         do {
             let data = try JSONEncoder().encode(value)
             guard data.count <= Self.maxPlaylistBytes else {
-                error = "Les playlists ne peuvent pas dépasser 2 Mio."
+                error = String(localized: "Playlists cannot exceed 2 MiB.")
                 return false
             }
             try FileManager.default.createDirectory(at: playlistFile.deletingLastPathComponent(),
@@ -1455,7 +1455,7 @@ final class MusicLibrary: ObservableObject {
             playlists = value
             return true
         } catch {
-            self.error = "Impossible d’enregistrer les playlists."
+            self.error = String(localized: "Could not save the playlists.")
             return false
         }
     }
@@ -1543,7 +1543,7 @@ final class MusicLibrary: ObservableObject {
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.searchJob?.id == request.id, self.wantedSearch?.id == request.id else { return }
             self.cancelSearch()
-            self.error = "La recherche a expiré. Vérifie la connexion et réessaie."
+            self.error = String(localized: "The search timed out. Check your connection and try again.")
         }
         let task = Task { [weak self] in
             let items = await Self.nativeResults(request)
@@ -1629,9 +1629,9 @@ final class MusicLibrary: ObservableObject {
     private func publishExtractorResults(_ request: SearchRequest, _ output: MusicTools.ExtractorOutput) {
         guard output.ok else {
             if case .playlist = request.kind {
-                error = "YouTube n’a pas fourni les titres de cette playlist."
+                error = String(localized: "YouTube did not return the tracks in this playlist.")
             } else {
-                error = "La recherche YouTube n’a pas abouti. Réessaie dans un instant."
+                error = String(localized: "YouTube search failed. Try again in a moment.")
             }
             return
         }
@@ -1643,7 +1643,7 @@ final class MusicLibrary: ObservableObject {
                 youtubePlaylist = preview
                 playlistPreviewCache.save(preview)
             } else {
-                error = "Cette playlist ne contient aucun titre accessible."
+                error = String(localized: "This playlist contains no accessible tracks.")
             }
         }
     }
@@ -1658,12 +1658,12 @@ final class MusicLibrary: ObservableObject {
             return
         }
         guard request.allowsDownload else {
-            failPlayback("La copie hors ligne du prochain titre est introuvable.")
+            failPlayback(String(localized: "Could not find the offline copy of the next track."))
             return
         }
         guard let url = request.track.sourceURL else {
-            failPlayback(request.track.isLocal ? "La copie de ce fichier audio est introuvable." :
-                         "Ce titre ne correspond pas à un lien YouTube public valide.")
+            failPlayback(request.track.isLocal ? String(localized: "Could not find this audio file.") :
+                         String(localized: "This track does not have a valid public YouTube link."))
             return
         }
         var folder: URL?
@@ -1693,7 +1693,7 @@ final class MusicLibrary: ObservableObject {
         }
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.playbackJob?.id == request.id, self.wantedPlayback?.id == request.id else { return }
-            self.failPlayback("Le chargement de l’audio a expiré.")
+            self.failPlayback(String(localized: "Audio loading timed out."))
         }
         playbackJob = PlaybackJob(id: request.id, folder: folder, source: .preparing(process, deadline))
         DispatchQueue.main.asyncAfter(deadline: expiresAt, execute: deadline)
@@ -1725,8 +1725,8 @@ final class MusicLibrary: ObservableObject {
         }
         guard downloaded else {
             MusicTools.discard(folder)
-            failPlayback(output.limitExceeded ? "L’audio dépasse la limite de 64 Mio." :
-                         "L’audio public de ce titre est indisponible ou dépasse la taille autorisée.")
+            failPlayback(output.limitExceeded ? String(localized: "The audio exceeds the 64 MiB limit.") :
+                         String(localized: "The public audio for this track is unavailable or exceeds the size limit."))
             return
         }
         if isAAC {
@@ -1862,7 +1862,7 @@ final class MusicLibrary: ObservableObject {
         playbackJob = nil
         if let folder { MusicTools.discard(folder) }
         guard success else {
-            failPlayback("Ce fichier audio n’a pas pu être lu.")
+            failPlayback(String(localized: "Could not play this audio file."))
             return
         }
         if activeSharedPlayback != nil { stop() }
@@ -2145,7 +2145,7 @@ enum MusicTools {
             let path = directory + "/" + tool
             if FileManager.default.isExecutableFile(atPath: path) { return URL(fileURLWithPath: path) }
         }
-        throw ToolError(text: "\(tool) est introuvable. Installe-le avec Homebrew pour utiliser la musique.")
+        throw ToolError(text: String(localized: "Could not find \(tool). Install it with Homebrew to play music."))
     }
 
     static func privateFolder() throws -> URL {
@@ -2155,7 +2155,7 @@ enum MusicTools {
             guard let base = buffer.baseAddress, mkdtemp(base) != nil else { return nil }
             return String(cString: base)
         }) else {
-            throw ToolError(text: "Impossible de créer le dossier audio temporaire.")
+            throw ToolError(text: String(localized: "Could not create the temporary audio folder."))
         }
         return URL(fileURLWithPath: folder, isDirectory: true)
     }
@@ -2174,7 +2174,7 @@ enum MusicTools {
         let target = try file.map { url -> FileHandle in
             guard FileManager.default.createFile(atPath: url.path, contents: nil,
                 attributes: [.posixPermissions: 0o600]) else {
-                throw ToolError(text: "Impossible de préparer le fichier audio temporaire.")
+                throw ToolError(text: String(localized: "Could not prepare the temporary audio file."))
             }
             return try FileHandle(forWritingTo: url)
         }
@@ -2249,7 +2249,7 @@ enum MusicTools {
     @MainActor
     static func downloadOffline(_ track: MusicTrack, _ file: URL, _ maxBytes: Int,
                                 _ finished: @escaping @MainActor (Bool) -> Void) throws -> () -> Void {
-        guard let url = track.sourceURL else { throw ToolError(text: "Le lien de ce titre est invalide.") }
+        guard let url = track.sourceURL else { throw ToolError(text: String(localized: "This track has an invalid link.")) }
         let process = try downloadAudio(url: url, to: file, maxBytes: maxBytes) { output in
             finished(output.ok && output.bytes > 0)
         }

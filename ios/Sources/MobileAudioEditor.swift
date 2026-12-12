@@ -54,7 +54,7 @@ struct MobileAudioEditor: View {
                     if let duration {
                         editor(duration: duration)
                     } else if failure == nil {
-                        ProgressView("Préparation du fichier…")
+                        ProgressView("Preparing file…")
                     }
                     if let message = failure {
                         Label(message, systemImage: "exclamationmark.circle")
@@ -62,9 +62,9 @@ struct MobileAudioEditor: View {
                             .foregroundStyle(.secondary)
                     }
                     if isSaving {
-                        ProgressView("Enregistrement du montage…")
+                        ProgressView("Saving edit…")
                     } else if hasEdit {
-                        Button("Restaurer l’original", systemImage: "arrow.uturn.backward") {
+                        Button("Restore Original", systemImage: "arrow.uturn.backward") {
                             commit(restore)
                         }
                         .buttonStyle(.borderless)
@@ -75,14 +75,14 @@ struct MobileAudioEditor: View {
                 .frame(maxWidth: .infinity)
                 .disabled(isSaving)
             }
-            .navigationTitle("Découper l’audio")
+            .navigationTitle("Trim Audio")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fermer", systemImage: "xmark") { dismiss() }
+                    Button("Close", systemImage: "xmark") { dismiss() }
                         .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer", action: saveChanges)
+                    Button("Save", action: saveChanges)
                         .disabled(isSaving || cuts.isEmpty)
                         .fontWeight(.semibold)
                 }
@@ -116,7 +116,7 @@ struct MobileAudioEditor: View {
             )
             .overlay {
                 if isLoadingWaveform && peaks.isEmpty {
-                    ProgressView().accessibilityLabel("Calcul de la forme d’onde").allowsHitTesting(false)
+                    ProgressView().accessibilityLabel("Generating waveform").allowsHitTesting(false)
                 }
             }
             ViewThatFits(in: .horizontal) {
@@ -124,7 +124,7 @@ struct MobileAudioEditor: View {
                 VStack(alignment: .leading) { timeFields }
             }
             if selection == nil {
-                Text("Saisis un début et une fin dans la durée du titre.")
+                Text("Enter start and end times within the track.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -134,10 +134,10 @@ struct MobileAudioEditor: View {
             }
             MobileTrimPreviewControls(preview: preview, selection: selection, duration: duration, cuts: cuts)
             if !cuts.isEmpty { cutList }
-            LabeledContent("Durée conservée", value: MobileTrimTime.display(remaining(from: duration)))
+            LabeledContent("Remaining Duration", value: MobileTrimTime.display(remaining(from: duration)))
                 .font(.callout.monospacedDigit())
             if hasEdit {
-                Text("Les repères utilisent le fichier original. Enregistrer remplace le montage actuel.")
+                Text("The markers refer to the original audio. Saving replaces the current edit.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -147,14 +147,14 @@ struct MobileAudioEditor: View {
     }
 
     @ViewBuilder private var timeFields: some View {
-        timeField("Début", text: $startText)
-        timeField("Fin", text: $endText)
+        timeField(String(localized: "Start"), text: $startText)
+        timeField(String(localized: "End"), text: $endText)
     }
 
     private func timeField(_ label: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.footnote).foregroundStyle(.secondary)
-            TextField(label, text: text, prompt: Text("0:00,000"))
+            TextField(label, text: text, prompt: Text(verbatim: MobileTrimTime.display(0.125)))
                 .textFieldStyle(.roundedBorder)
                 .font(.body.monospacedDigit())
                 #if os(iOS)
@@ -164,12 +164,12 @@ struct MobileAudioEditor: View {
     }
 
     @ViewBuilder private func selectionActions(_ selection: MusicAudioCut?, duration: Double) -> some View {
-        Button("Retirer la sélection", systemImage: "scissors") {
+        Button("Remove Selection", systemImage: "scissors") {
             applySelection(selection, keeping: false, duration: duration)
         }
         .buttonStyle(.bordered)
         .disabled(selection == nil)
-        Button("Garder la sélection", systemImage: "crop") {
+        Button("Keep Selection", systemImage: "crop") {
             applySelection(selection, keeping: true, duration: duration)
         }
         .modifier(MobileTrimActionStyle(reduceTransparency: reduceTransparency))
@@ -178,14 +178,14 @@ struct MobileAudioEditor: View {
 
     private var cutList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Passages retirés").font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text("Removed Sections").font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
             ForEach(cuts.indices, id: \.self) { index in
                 let cut = cuts[index]
                 HStack {
                     Text("\(MobileTrimTime.display(cut.start)) – \(MobileTrimTime.display(cut.end))")
                         .font(.callout.monospacedDigit())
                     Spacer()
-                    Button("Annuler ce retrait", systemImage: "arrow.uturn.backward") {
+                    Button("Undo Removal", systemImage: "arrow.uturn.backward") {
                         preview.stop()
                         cuts.remove(at: index)
                         failure = nil
@@ -352,8 +352,8 @@ private struct MobileTrimTimeline: View {
                 }
                 .accessibilityHidden(true)
                 MobileTrimPlayhead(preview: preview, height: height, x: x)
-                handle("Début", at: start, x: x(start), height: height, time: time, set: setStart)
-                handle("Fin", at: end, x: x(end), height: height, time: time, set: setEnd)
+                handle(String(localized: "Start"), at: start, x: x(start), height: height, time: time, set: setStart)
+                handle(String(localized: "End"), at: end, x: x(end), height: height, time: time, set: setEnd)
             }
             .coordinateSpace(name: "MobileTrimTimeline")
         }
@@ -394,19 +394,19 @@ private struct MobileTrimPreviewControls: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Menu {
-                    Button("Écouter la sélection", systemImage: "play") {
+                    Button("Preview Selection", systemImage: "play") {
                         if let selection { preview.toggle(from: selection.start, to: selection.end) }
                     }
                     .disabled(selection == nil)
-                    Button("Écouter le montage", systemImage: "waveform") {
+                    Button("Preview Edit", systemImage: "waveform") {
                         preview.toggle(from: 0, to: duration, skipping: cuts)
                     }
                 } label: {
-                    Label("Aperçu", systemImage: "headphones")
+                    Label("Preview", systemImage: "headphones")
                 }
                 .buttonStyle(.bordered)
                 if preview.isPlaying {
-                    Button("Arrêter l’aperçu", systemImage: "stop.fill", action: preview.stop)
+                    Button("Stop Preview", systemImage: "stop.fill", action: preview.stop)
                         .buttonStyle(.borderless)
                 }
             }
@@ -443,7 +443,7 @@ enum MobileTrimTime {
         let whole = minutes < 60
             ? String(format: "%d:%02d", minutes, seconds % 60)
             : String(format: "%d:%02d:%02d", minutes / 60, minutes % 60, seconds % 60)
-        return milliseconds % 1_000 == 0 ? whole : whole + String(format: ",%03d", milliseconds % 1_000)
+        return milliseconds % 1_000 == 0 ? whole : whole + (Locale.current.decimalSeparator == "," ? "," : ".") + String(format: "%03d", milliseconds % 1_000)
     }
 
     static func seconds(_ text: String) -> Double? {

@@ -31,7 +31,6 @@ struct MusicSettingsView: View {
         }
     }
 
-    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var pane: Pane = .general
     @State private var original: Preferences
@@ -81,35 +80,35 @@ struct MusicSettingsView: View {
                 switch pane {
                 case .general:
                     GridRow {
-                        rowLabel(text("Répétition :", "Repeat:"))
-                        Picker(text("Répétition", "Repeat"), selection: $draft.repeatMode) {
-                            Text(text("Désactivée", "Off")).tag(MusicRepeatMode.off)
-                            Text(text("Morceau", "Song")).tag(MusicRepeatMode.track)
-                            Text(text("File d’attente", "Queue")).tag(MusicRepeatMode.playlist)
+                        rowLabel(String(localized: "Repeat:"))
+                        Picker(String(localized: "Repeat"), selection: $draft.repeatMode) {
+                            Text(String(localized: "Off")).tag(MusicRepeatMode.off)
+                            Text(String(localized: "Song")).tag(MusicRepeatMode.track)
+                            Text(String(localized: "Queue")).tag(MusicRepeatMode.playlist)
                         }
                         .labelsHidden()
                         .frame(width: 175)
                     }
                     GridRow {
-                        rowLabel(text("Ordre de lecture :", "Playback order:"))
-                        Toggle(text("Mélanger les morceaux", "Shuffle songs"), isOn: $draft.shuffled)
+                        rowLabel(String(localized: "Playback order:"))
+                        Toggle(String(localized: "Shuffle songs"), isOn: $draft.shuffled)
                             .toggleStyle(.checkbox)
                     }
                     GridRow(alignment: .firstTextBaseline) {
-                        rowLabel(text("Barre de lecture :", "Player bar:"))
+                        rowLabel(String(localized: "Player bar:"))
                         VStack(alignment: .leading, spacing: 9) {
-                            Toggle(text("Afficher l’artiste", "Show artist"), isOn: $display.showsArtist)
-                            Toggle(text("Afficher le temps écoulé et la durée", "Show elapsed time and duration"),
+                            Toggle(String(localized: "Show artist"), isOn: $display.showsArtist)
+                            Toggle(String(localized: "Show elapsed time and duration"),
                                    isOn: $display.showsTimes)
                         }
                         .toggleStyle(.checkbox)
                     }
                 case .playback:
                     GridRow {
-                        rowLabel(text("Volume :", "Volume:"))
+                        rowLabel(String(localized: "Volume:"))
                         HStack(spacing: 10) {
                             Slider(value: Binding(get: { draft.volume }, set: { changeVolume($0) }), in: 0...1) {
-                                Text(text("Volume de lecture", "Playback volume"))
+                                Text(String(localized: "Playback volume"))
                             }
                             .labelsHidden()
                             .frame(width: 175)
@@ -122,17 +121,16 @@ struct MusicSettingsView: View {
                     }
                     GridRow {
                         Color.clear.frame(width: 164, height: 0).accessibilityHidden(true)
-                        Toggle(text("Couper le son", "Mute sound"), isOn: $draft.muted)
+                        Toggle(String(localized: "Mute sound"), isOn: $draft.muted)
                             .toggleStyle(.checkbox)
                     }
                     GridRow(alignment: .firstTextBaseline) {
-                        rowLabel(text("Lecture automatique :", "Autoplay:"))
+                        rowLabel(String(localized: "Autoplay:"))
                         VStack(alignment: .leading, spacing: 5) {
-                            Toggle(text("Continuer à la fin de la file", "Continue after the queue"),
+                            Toggle(String(localized: "Continue after the queue"),
                                    isOn: $draft.autoplay)
                                 .toggleStyle(.checkbox)
-                            Text(text("Enchaîne les morceaux disponibles hors ligne dans la bibliothèque.",
-                                      "Continues with songs available offline in the library."))
+                            Text(String(localized: "Continues with songs available offline in the library."))
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
@@ -147,7 +145,7 @@ struct MusicSettingsView: View {
 
             HStack(spacing: 8) {
                 Spacer()
-                Button(text("Annuler", "Cancel"), action: close)
+                Button(String(localized: "Cancel"), action: close)
                     .keyboardShortcut(.cancelAction)
                 Button("OK", action: apply)
                     .keyboardShortcut(.defaultAction)
@@ -163,13 +161,9 @@ struct MusicSettingsView: View {
 
     private func title(for item: Pane) -> String {
         switch item {
-        case .general: text("Général", "General")
-        case .playback: text("Lecture", "Playback")
+        case .general: String(localized: "General")
+        case .playback: String(localized: "Playback")
         }
-    }
-
-    private func text(_ french: String, _ english: String) -> String {
-        locale.language.languageCode == .french ? french : english
     }
 
     private func rowLabel(_ title: String) -> some View {

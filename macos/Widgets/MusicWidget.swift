@@ -52,7 +52,7 @@ private enum MusicWidgetDelivery {
 }
 
 struct PauseMusicIntent: AppIntent {
-    static var title: LocalizedStringResource = "Mettre en pause"
+    static var title: LocalizedStringResource = "Pause"
     static var openAppWhenRun: Bool = false
     static var isDiscoverable: Bool = false
 
@@ -63,7 +63,7 @@ struct PauseMusicIntent: AppIntent {
 }
 
 struct ResumeMusicIntent: AppIntent {
-    static var title: LocalizedStringResource = "Reprendre la lecture"
+    static var title: LocalizedStringResource = "Resume Playback"
     static var openAppWhenRun: Bool = false
     static var isDiscoverable: Bool = false
 
@@ -74,7 +74,7 @@ struct ResumeMusicIntent: AppIntent {
 }
 
 struct NextMusicIntent: AppIntent {
-    static var title: LocalizedStringResource = "Titre suivant"
+    static var title: LocalizedStringResource = "Next Track"
     static var openAppWhenRun: Bool = false
     static var isDiscoverable: Bool = false
 
@@ -85,7 +85,7 @@ struct NextMusicIntent: AppIntent {
 }
 
 struct OpenMusicIntent: AppIntent {
-    static var title: LocalizedStringResource = "Ouvrir MaxMusic"
+    static var title: LocalizedStringResource = "Open MaxMusic"
     static var openAppWhenRun: Bool = false
     static var isDiscoverable: Bool = false
 
@@ -101,17 +101,17 @@ private struct MusicWidgetEntry: TimelineEntry {
 
     var status: String {
         switch snapshot.phase {
-        case .idle: "Aucun titre"
-        case .preparing: "Préparation…"
-        case .playing: "En lecture"
-        case .paused: "En pause"
+        case .idle: String(localized: "No Tracks")
+        case .preparing: String(localized: "Preparing…")
+        case .playing: String(localized: "Playing")
+        case .paused: String(localized: "Paused")
         }
     }
 }
 
 private struct MusicWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> MusicWidgetEntry {
-        MusicWidgetEntry(date: .now, snapshot: .init(phase: .playing, title: "Titre en cours", canAdvance: true))
+        MusicWidgetEntry(date: .now, snapshot: .init(phase: .playing, title: String(localized: "Now Playing"), canAdvance: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (MusicWidgetEntry) -> Void) {
@@ -183,7 +183,7 @@ private struct MusicWidgetView: View {
             switch entry.snapshot.phase {
             case .idle, .preparing:
                 Button(intent: OpenMusicIntent()) {
-                    Label("Ouvrir", systemImage: "arrow.up.right")
+                    Label(String(localized: "Open"), systemImage: "arrow.up.right")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 10)
                         .frame(height: 30)
@@ -191,14 +191,14 @@ private struct MusicWidgetView: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Ouvrir MaxMusic")
+                .accessibilityLabel(String(localized: "Open MaxMusic"))
             case .playing:
-                musicButton(PauseMusicIntent(), symbol: "pause.fill", title: "Mettre en pause")
+                musicButton(PauseMusicIntent(), symbol: "pause.fill", title: "Pause")
             case .paused:
-                musicButton(ResumeMusicIntent(), symbol: "play.fill", title: "Reprendre la lecture")
+                musicButton(ResumeMusicIntent(), symbol: "play.fill", title: "Resume Playback")
             }
             if MusicWidgetAction.next.applies(to: entry.snapshot) {
-                musicButton(NextMusicIntent(), symbol: "forward.end.fill", title: "Titre suivant")
+                musicButton(NextMusicIntent(), symbol: "forward.end.fill", title: "Next Track")
             }
         }
     }
@@ -224,7 +224,7 @@ struct NowPlayingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: MusicWidgetProvider()) { MusicWidgetView(entry: $0) }
             .configurationDisplayName("MaxMusic")
-            .description("Mettez en pause, reprenez la lecture ou passez au titre suivant.")
+            .description(String(localized: "Pause, resume, or play the next track."))
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

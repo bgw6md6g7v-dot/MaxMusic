@@ -90,7 +90,7 @@ enum MaxMusicLyrics {
     enum Failure: LocalizedError {
         case invalid
 
-        var errorDescription: String? { "Choisis un fichier LRC UTF-8 contenant des paroles horodatées." }
+        var errorDescription: String? { String(localized: "Choose a UTF-8 LRC file with timestamped lyrics.") }
     }
 
     static func load(at url: URL) async throws -> [MaxMusicLyric] {

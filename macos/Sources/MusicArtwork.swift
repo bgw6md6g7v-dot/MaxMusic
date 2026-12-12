@@ -27,9 +27,9 @@ enum MusicArtworkError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable: return "Choisis une image lisible."
-        case .tooLarge: return "L’image dépasse 64 Mio ou 120 mégapixels."
-        case .encoding: return "Impossible de compresser cette pochette."
+        case .unreadable: return String(localized: "Choose a readable image.")
+        case .tooLarge: return String(localized: "The image exceeds 64 MiB or 120 megapixels.")
+        case .encoding: return String(localized: "Could not compress the artwork.")
         }
     }
 }

@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "SoundShare découvre les appareils proches et transmet le son en Bluetooth.";
+"NSLocalNetworkUsageDescription" = "SoundShare synchronise la lecture avec les appareils sur le réseau local.";

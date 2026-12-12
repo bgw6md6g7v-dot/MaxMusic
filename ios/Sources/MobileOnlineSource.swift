@@ -85,16 +85,16 @@ enum MobileOnlineError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidInput:
-            "Saisis un titre, un artiste ou un lien valide."
+            String(localized: "Enter a track title, artist, or valid link.")
         case .unsupportedLink:
             #if MAXMUSIC_PRIVATE_SOURCES
-            "Saisis le nom du morceau, un lien YouTube ou l’adresse HTTPS d’un fichier audio."
+            String(localized: "Enter a track title, a YouTube link, or an audio file’s HTTPS URL.")
             #else
-            "Saisis un titre, un artiste ou l’adresse HTTPS d’un fichier audio autorisé."
+            String(localized: "Enter a track title, artist, or the HTTPS URL of an audio file you can play.")
             #endif
         #if MAXMUSIC_PRIVATE_SOURCES
         case .unsupportedYouTubeLink:
-            "Colle le lien d’une vidéo ou d’une playlist YouTube."
+            String(localized: "Paste the link to a YouTube video or playlist.")
         #endif
         }
     }

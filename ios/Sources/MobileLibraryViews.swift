@@ -21,7 +21,7 @@ struct MobilePlaylistsView: View {
                 Label {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(playlist.name)
-                        Text("\(playlist.items.count) titre(s)")
+                        Text("\(playlist.items.count) tracks")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -32,22 +32,22 @@ struct MobilePlaylistsView: View {
         }
         .overlay {
             if playlists.isEmpty {
-                ContentUnavailableView("Aucune playlist", systemImage: "music.note.list",
-                                       description: Text("Crée une playlist pour regrouper tes titres."))
+                ContentUnavailableView("No Playlists", systemImage: "music.note.list",
+                                       description: Text("Create a playlist to organize your tracks."))
             }
         }
         .navigationTitle("Playlists")
         .toolbar {
-            Button("Créer une playlist", systemImage: "plus") {
+            Button("Create Playlist", systemImage: "plus") {
                 name = ""
                 showsCreate = true
             }
         }
         .task { await load() }
-        .alert("Nouvelle playlist", isPresented: $showsCreate) {
-            TextField("Nom", text: $name)
-            Button("Annuler", role: .cancel) {}
-            Button("Créer") {
+        .alert("New Playlist", isPresented: $showsCreate) {
+            TextField("Name", text: $name)
+            Button("Cancel", role: .cancel) {}
+            Button("Create") {
                 let name = name
                 Task {
                     do {
@@ -92,11 +92,11 @@ private struct MobilePlaylistDetail: View {
                                  uniquingKeysWith: { first, _ in first })
         List {
             if playlist.items.isEmpty {
-                ContentUnavailableView("Playlist vide", systemImage: "music.note.list",
-                                       description: Text("Ajoute des titres de ta bibliothèque ou de la recherche."))
+                ContentUnavailableView("Empty Playlist", systemImage: "music.note.list",
+                                       description: Text("Add tracks from your library or from search."))
             } else {
                 Section {
-                    Button("Lire la playlist", systemImage: "play.fill") { play(playlist.items, 0) }
+                    Button("Play Playlist", systemImage: "play.fill") { play(playlist.items, 0) }
                     if playlist.items.contains(where: {
                         switch $0 {
                         case .local: false
@@ -104,13 +104,13 @@ private struct MobilePlaylistDetail: View {
                         case .youtubeVideo: false
                         }
                     }) {
-                        Button("Télécharger la playlist", systemImage: "arrow.down.circle") {
+                        Button("Download Playlist", systemImage: "arrow.down.circle") {
                             download(playlist.items, playlist.name)
                         }
                         .disabled(saving)
                     }
                 }
-                Section("Titres") {
+                Section("Tracks") {
                     ForEach(playlist.items) { item in
                         playlistRow(item, local: local, savedVideos: savedVideos, catalog: catalog)
                     }
@@ -121,21 +121,21 @@ private struct MobilePlaylistDetail: View {
         .navigationTitle(playlist.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Ajouter des titres", systemImage: "plus") { showsAdd = true }
+                Button("Add Tracks", systemImage: "plus") { showsAdd = true }
                     .disabled(tracks.isEmpty || saving)
             }
             ToolbarItem(placement: .secondaryAction) {
                 EditButton().disabled(playlist.items.count < 2 || saving)
             }
             ToolbarItem(placement: .secondaryAction) {
-                Button("Renommer", systemImage: "pencil") {
+                Button("Rename", systemImage: "pencil") {
                     name = playlist.name
                     showsRename = true
                 }
                 .disabled(saving)
             }
             ToolbarItem(placement: .secondaryAction) {
-                Button("Supprimer la playlist", systemImage: "trash", role: .destructive) {
+                Button("Delete Playlist", systemImage: "trash", role: .destructive) {
                     showsDelete = true
                 }
                 .disabled(saving)
@@ -146,19 +146,19 @@ private struct MobilePlaylistDetail: View {
                 change { try await store.addTracks(ids, to: playlist.id) }
             }
         }
-        .alert("Renommer la playlist", isPresented: $showsRename) {
-            TextField("Nom", text: $name)
-            Button("Annuler", role: .cancel) {}
-            Button("Enregistrer") {
+        .alert("Rename Playlist", isPresented: $showsRename) {
+            TextField("Name", text: $name)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
                 let name = name
                 change { try await store.renamePlaylist(id: playlist.id, name: name) }
             }
             .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .confirmationDialog("Supprimer la playlist ?", isPresented: $showsDelete, titleVisibility: .visible) {
-            Button("Supprimer la playlist", role: .destructive, action: delete)
+        .confirmationDialog("Delete Playlist?", isPresented: $showsDelete, titleVisibility: .visible) {
+            Button("Delete Playlist", role: .destructive, action: delete)
         } message: {
-            Text("Ses titres restent dans la bibliothèque.")
+            Text("Its tracks will stay in your library.")
         }
         .mobileLibraryAlert($error)
     }
@@ -170,7 +170,7 @@ private struct MobilePlaylistDetail: View {
         switch item {
         case .local(let id):
             track = local[id]
-            title = track?.title ?? "Titre indisponible"
+            title = track?.title ?? String(localized: "Unavailable track")
             icon = "music.note"
         case .youtubeVideo(let id, let name):
             track = savedVideos[id]
@@ -200,9 +200,9 @@ private struct MobilePlaylistDetail: View {
         }
         .contextMenu {
             if let track, track.permitsLocalEditing {
-                Button("Découper l’audio", systemImage: "waveform.path", action: { edit(track) })
+                Button("Trim Audio", systemImage: "waveform.path", action: { edit(track) })
             }
-            Button("Retirer de la playlist", systemImage: "minus.circle", role: .destructive) {
+            Button("Remove from Playlist", systemImage: "minus.circle", role: .destructive) {
                 change { try await store.removeItem(item, from: playlist.id) }
             }
         }
@@ -268,15 +268,15 @@ private struct MobileChooseLocalTracks: View {
             }
             .overlay {
                 if remaining.isEmpty {
-                    ContentUnavailableView("Tous les titres sont ajoutés", systemImage: "checkmark.circle")
+                    ContentUnavailableView("All tracks added", systemImage: "checkmark.circle")
                 }
             }
-            .navigationTitle("Ajouter des titres")
+            .navigationTitle("Add Tracks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Ajouter") {
+                    Button("Add") {
                         add(remaining.map(\.id).filter(selected.contains))
                         dismiss()
                     }
@@ -309,30 +309,30 @@ struct MobileAddToPlaylistView: View {
                         HStack {
                             Text(playlist.name)
                             Spacer()
-                            if contains { Image(systemName: "checkmark").accessibilityLabel("Déjà ajouté") }
+                            if contains { Image(systemName: "checkmark").accessibilityLabel("Already added") }
                         }
                     }
                     .disabled(contains || saving)
                 }
-                Button("Nouvelle playlist", systemImage: "plus") {
+                Button("New Playlist", systemImage: "plus") {
                     name = ""
                     showsCreate = true
                 }
                 .disabled(saving)
             }
-            .navigationTitle("Ajouter à une playlist")
+            .navigationTitle("Add to Playlist")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .task {
                 do { playlists = try await store.playlists() }
                 catch { self.error = error.localizedDescription }
             }
-            .alert("Nouvelle playlist", isPresented: $showsCreate) {
-                TextField("Nom", text: $name)
-                Button("Annuler", role: .cancel) {}
-                Button("Créer et ajouter") {
+            .alert("New Playlist", isPresented: $showsCreate) {
+                TextField("Name", text: $name)
+                Button("Cancel", role: .cancel) {}
+                Button("Create and Add") {
                     let name = name
                     add { try await store.createPlaylist(name: name, items: [item]) }
                 }

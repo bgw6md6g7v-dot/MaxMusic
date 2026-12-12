@@ -10,6 +10,17 @@ enum MusicSongSortField: String, CaseIterable {
     case favorite = "Favoris"
 
     var needsTags: Bool { self == .album || self == .genre }
+
+    var title: String {
+        switch self {
+        case .title: String(localized: "Title")
+        case .duration: String(localized: "Duration")
+        case .artist: String(localized: "Artist")
+        case .album: "Album"
+        case .genre: "Genre"
+        case .favorite: String(localized: "Favorites")
+        }
+    }
 }
 
 struct MusicSongsList<Rows: View>: View {
@@ -35,9 +46,9 @@ struct MusicSongsList<Rows: View>: View {
         Group {
             if visible.isEmpty {
                 if isLoading {
-                    ProgressView("Lecture des métadonnées…").controlSize(.small)
+                    ProgressView(String(localized: "Loading metadata…")).controlSize(.small)
                 } else if term.isEmpty {
-                    ContentUnavailableView(tracks.isEmpty ? "Aucun morceau" : "Aucun favori",
+                    ContentUnavailableView(tracks.isEmpty ? String(localized: "No Songs") : String(localized: "No Favorites"),
                                            systemImage: tracks.isEmpty ? "music.note" : "star")
                 } else {
                     ContentUnavailableView.search(text: term)

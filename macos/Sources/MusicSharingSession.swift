@@ -404,19 +404,19 @@ final class MusicSharingSession: ObservableObject {
     func host() {
         guard phase == .idle else { return }
         guard playback?.file != nil else {
-            failure = "Lance un titre compatible pour partager l’écoute."
+            failure = String(localized: "Play a compatible track to share your listening session.")
             return
         }
         if requestedTitle != nil {
             guard let address = MusicSharingInvite.localHost(allowLoopback: usesLoopback) else {
-                failure = "Le réseau de proximité n’est pas accessible."
+                failure = String(localized: "The nearby network is unavailable.")
                 return
             }
             startStreaming(role: .host) { try self.listen(at: address, streaming: true) }
         } else {
             let address = allowLoopback ? IPv4Address.loopback : MusicSharingInvite.localAddress()
             guard let address else {
-                failure = "Le réseau local n’est pas accessible."
+                failure = String(localized: "The local network is unavailable.")
                 return
             }
             start(role: .host) { try self.listen(at: .ipv4(address), streaming: false) }
@@ -428,7 +428,7 @@ final class MusicSharingSession: ObservableObject {
         guard phase == .idle else { return }
         guard let value = MusicSharingInvite(code, allowLoopback: allowLoopback || tunnel != nil),
               tunnel == nil || (value.streamsAudio && value.host == .ipv4(.loopback)) else {
-            failure = "Impossible de rejoindre cette écoute."
+            failure = String(localized: "Could not join this session.")
             return
         }
         startWhenReady = startPlaying
@@ -452,7 +452,7 @@ final class MusicSharingSession: ObservableObject {
             startStreaming(role: .guest, connect: connect)
         } else {
             guard playback?.file != nil else {
-                failure = "Cette invitation ancienne nécessite le même fichier. Demande à l’hôte de mettre MaxMusic à jour."
+                failure = String(localized: "This older invitation requires the same file. Ask the host to update MaxMusic.")
                 return
             }
             start(role: .guest, connect: connect)
@@ -462,13 +462,13 @@ final class MusicSharingSession: ObservableObject {
     private func watchTransport(_ tunnel: any MusicSharingTunnel) {
         tunnel.observeTransportLoss { [weak self, weak tunnel] in
             guard let self, let tunnel, self.tunnel === tunnel else { return }
-            self.close(message: self.leaveTask == nil ? "La liaison Bluetooth a été interrompue." : nil)
+            self.close(message: self.leaveTask == nil ? String(localized: "The Bluetooth connection was interrupted.") : nil)
         }
     }
 
     private func connectThroughTunnel(_ tunnel: any MusicSharingTunnel, to invite: MusicSharingInvite) {
         let run = currentConnectionID
-        setTimeout(seconds: 18, message: "La connexion Bluetooth n’a pas abouti.")
+        setTimeout(seconds: 18, message: String(localized: "Could not connect over Bluetooth."))
         controlTask = Task { [weak self] in
             do {
                 let forwarded = try await tunnel.forward(remotePort: invite.port.rawValue)
@@ -481,7 +481,7 @@ final class MusicSharingSession: ObservableObject {
                 self.attach(NWConnection(host: .ipv4(.loopback), port: port, using: parameters))
             } catch {
                 guard let self, self.currentConnectionID == run, !Task.isCancelled else { return }
-                self.close(message: "Impossible de rejoindre l’écoute par Bluetooth.")
+                self.close(message: String(localized: "Could not join the session over Bluetooth."))
             }
         }
     }
@@ -505,7 +505,7 @@ final class MusicSharingSession: ObservableObject {
     }
 
     func fileChanged() {
-        if phase != .idle { close(message: "Le titre sélectionné a changé.") }
+        if phase != .idle { close(message: String(localized: "The selected track changed.")) }
     }
 
     /// The audio lead schedules playback for both devices. A safety hold can
@@ -637,7 +637,7 @@ final class MusicSharingSession: ObservableObject {
                 do { try await Task.sleep(for: .seconds(5)) }
                 catch { return }
                 guard let self, self.selectedTrack?.id == selection.id else { return }
-                self.close(message: "Le changement de titre n’a pas été confirmé.")
+                self.close(message: String(localized: "The track change was not confirmed."))
             }
         }
         return true
@@ -703,7 +703,7 @@ final class MusicSharingSession: ObservableObject {
         phase = .connecting
         if !becomesLead {
             setTimeout(seconds: tunnel == nil ? 30 : Self.bluetoothRelayPreparation,
-                       message: "Le nouveau titre n’a pas été annoncé par l’hôte.")
+                       message: String(localized: "The host did not announce the next track."))
         }
         if becomesLead { beginRelay(invite: invite, token: currentConnectionID) }
     }
@@ -738,7 +738,7 @@ final class MusicSharingSession: ObservableObject {
         do {
             try connect()
         } catch {
-            close(message: "Impossible d’ouvrir la connexion locale.")
+            close(message: String(localized: "Could not open a local connection."))
         }
     }
 
@@ -765,7 +765,7 @@ final class MusicSharingSession: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
-                self?.close(message: "Impossible de préparer le fichier ou d’ouvrir la connexion locale.")
+                self?.close(message: String(localized: "Could not prepare the file or open the local connection."))
             }
         }
     }
@@ -803,7 +803,7 @@ final class MusicSharingSession: ObservableObject {
         let listener = try NWListener(using: parameters)
         self.listener = listener
         phase = .waiting
-        setTimeout(seconds: 120, message: "L’invitation a expiré. Réessaie depuis SoundShare.")
+        setTimeout(seconds: 120, message: String(localized: "The invitation expired. Try again from SoundShare."))
         listener.stateUpdateHandler = { [weak self, weak listener] state in
             MainActor.assumeIsolated {
                 guard let self, let listener, self.listener === listener else { return }
@@ -818,7 +818,7 @@ final class MusicSharingSession: ObservableObject {
                     }
                     self.invitation = invite.text
                 case .failed:
-                    self.close(message: "Le réseau local n’est pas accessible sur cet appareil.")
+                    self.close(message: String(localized: "The local network is unavailable on this device."))
                 default: break
                 }
             }
@@ -871,14 +871,14 @@ final class MusicSharingSession: ObservableObject {
         let token = UUID()
         currentConnectionID = token
         setTimeout(seconds: streamedInvite == nil || tunnel != nil ? 12 : 30,
-                   message: "La connexion sécurisée a expiré.")
+                   message: String(localized: "The secure connection timed out."))
         connection.stateUpdateHandler = { [weak self, weak connection] state in
             MainActor.assumeIsolated {
                 guard let self, let connection, self.currentConnectionID == token else { return }
                 switch state {
                 case .ready:
                     guard Self.hasPairingCipher(connection) else {
-                        self.close(message: "La connexion sécurisée a été refusée.")
+                        self.close(message: String(localized: "The secure connection was refused."))
                         return
                     }
                     guard !self.authenticated else { return }
@@ -895,7 +895,7 @@ final class MusicSharingSession: ObservableObject {
                             self.beginRelay(invite: invite, token: token)
                         } else if self.tunnel != nil {
                             self.setTimeout(seconds: Self.bluetoothRelayPreparation,
-                                            message: "L’hôte n’a pas annoncé le flux Bluetooth à temps.")
+                                            message: String(localized: "The host did not announce the Bluetooth stream in time."))
                         }
                     } else {
                         self.send(Signal(kind: .file, fingerprint: self.fingerprint))
@@ -903,12 +903,12 @@ final class MusicSharingSession: ObservableObject {
                     self.receiveHeader(token: token)
                 case .waiting(let error):
                     if case .tls = error {
-                        self.close(message: "La connexion sécurisée a été refusée.")
+                        self.close(message: String(localized: "The secure connection was refused."))
                     }
                     // A route may be temporarily unavailable while Network.framework
                     // waits for a new path. Keep the authenticated session on that path.
                 case .failed, .cancelled:
-                    self.close(message: self.leaveTask == nil ? "Connexion interrompue. Réessaie depuis SoundShare." : nil)
+                    self.close(message: self.leaveTask == nil ? String(localized: "Connection interrupted. Try again from SoundShare.") : nil)
                 default: break
                 }
             }
@@ -941,7 +941,7 @@ final class MusicSharingSession: ObservableObject {
     private func beginRelay(invite: MusicSharingInvite, token: UUID) {
         guard let playback, let file = playback.file, let requestedTitle else { rejectProtocol(); return }
         setTimeout(seconds: tunnel == nil ? 30 : Self.bluetoothRelayPreparation,
-                   message: "La préparation du flux par l’hôte a expiré.")
+                   message: String(localized: "The host timed out while preparing the stream."))
         let fileExtension = (playback.fileExtension ?? file.pathExtension).lowercased()
         let title = String(decoding: requestedTitle.utf8.prefix(150), as: UTF8.self)
             .components(separatedBy: .controlCharacters).joined(separator: " ")
@@ -965,16 +965,16 @@ final class MusicSharingSession: ObservableObject {
                 self.relay = relay
                 tunnel?.publish(localPort: relay.port)
                 let media = StreamDescriptor(port: relay.port, size: Int64(relay.byteCount), fileExtension: relay.encodedExtension ?? fileExtension,
-                    title: title.isEmpty ? "Titre partagé" : title, position: playback.position())
+                    title: title.isEmpty ? String(localized: "Shared Track") : title, position: playback.position())
                 guard media.valid, playback.prepare() else {
-                    self.close(message: "Ce titre ne peut pas être diffusé dans la session.")
+                    self.close(message: String(localized: "This track cannot be streamed in the session."))
                     return
                 }
                 self.prepared = true
                 self.streamTitle = media.title
                 if tunnel != nil {
                     self.setTimeout(seconds: Self.bluetoothGuestPreparation,
-                                    message: "L’autre appareil n’a pas pu préparer sa lecture Bluetooth.")
+                                    message: String(localized: "The other device could not prepare Bluetooth playback."))
                 }
                 self.send(Signal(kind: .stream, stream: media))
                 self.send(Signal(kind: .ready, supportsTrackChange: true, supportsSharedControls: true,
@@ -983,7 +983,7 @@ final class MusicSharingSession: ObservableObject {
             } catch {
                 guard let self, self.currentConnectionID == token, self.trackGeneration == generation,
                       !Task.isCancelled else { return }
-                self.close(message: "Le flux audio local n’a pas pu démarrer.")
+                self.close(message: String(localized: "The local audio stream could not start."))
             }
         }
     }
@@ -994,7 +994,7 @@ final class MusicSharingSession: ObservableObject {
         let tunnel = self.tunnel
         if tunnel != nil {
             setTimeout(seconds: Self.bluetoothGuestPreparation,
-                       message: "La préparation du lecteur Bluetooth a expiré.")
+                       message: String(localized: "Preparing the Bluetooth player timed out."))
         }
         let interface = tunnel == nil ? streamInterface : nil
         let host = tunnel == nil
@@ -1047,7 +1047,7 @@ final class MusicSharingSession: ObservableObject {
                 self.playback = playback
                 self.prepared = true
                 if tunnel != nil {
-                    self.setTimeout(seconds: 16, message: "La synchronisation des horloges Bluetooth a expiré.")
+                    self.setTimeout(seconds: 16, message: String(localized: "Bluetooth clock synchronization timed out."))
                 }
                 self.send(Signal(kind: .ready, supportsTrackChange: true, supportsSharedControls: true,
                                  supportsBluetoothTiming: tunnel != nil ? true : nil,
@@ -1059,7 +1059,7 @@ final class MusicSharingSession: ObservableObject {
                     self.close(message: description)
                     return
                 }
-                self.close(message: "Ce flux n’a pas pu être lu. Vérifie que le titre est toujours ouvert sur l’autre appareil.")
+                self.close(message: String(localized: "Could not play this stream. Make sure the track is still open on the other device."))
             }
         }
     }
@@ -1076,7 +1076,7 @@ final class MusicSharingSession: ObservableObject {
         connection.send(content: packet, completion: .contentProcessed { [weak self] error in
             MainActor.assumeIsolated {
                 guard error != nil, let self, self.currentConnectionID == token else { return }
-                self.close(message: self.leaveTask == nil ? "La commande n’a pas pu être envoyée." : nil)
+                self.close(message: self.leaveTask == nil ? String(localized: "Could not send the command.") : nil)
             }
         })
     }
@@ -1113,7 +1113,7 @@ final class MusicSharingSession: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, self.currentConnectionID == token else { return }
                 guard error == nil, let bytes, bytes.count == count else {
-                    self.close(message: self.leaveTask == nil ? "Connexion interrompue. Réessaie depuis SoundShare." : nil)
+                    self.close(message: self.leaveTask == nil ? String(localized: "Connection interrupted. Try again from SoundShare.") : nil)
                     return
                 }
                 received(bytes)
@@ -1142,11 +1142,11 @@ final class MusicSharingSession: ObservableObject {
         case .file:
             guard authenticated, streamedInvite == nil, !prepared,
                   let digest = signal.fingerprint, digest == fingerprint else {
-                close(message: "Les deux appareils doivent sélectionner exactement le même fichier audio.")
+                close(message: String(localized: "Both devices must select the very same audio file."))
                 return
             }
             guard playback?.prepare() == true else {
-                close(message: "Le lecteur ne peut pas préparer ce fichier pour une lecture partagée.")
+                close(message: String(localized: "The player cannot prepare this file for shared playback."))
                 return
             }
             prepared = true
@@ -1173,7 +1173,7 @@ final class MusicSharingSession: ObservableObject {
             retiringRelay = nil
             if isHost {
                 if tunnel != nil {
-                    setTimeout(seconds: 16, message: "La synchronisation des horloges Bluetooth a expiré.")
+                    setTimeout(seconds: 16, message: String(localized: "Bluetooth clock synchronization timed out."))
                 }
                 ping()
             }
@@ -1198,7 +1198,7 @@ final class MusicSharingSession: ObservableObject {
             if let sample, clock.map({ sample.roundTrip < $0.roundTrip }) ?? true { clock = sample }
             samples += 1
             if samples < (usesBluetoothTiming && clock != nil ? 3 : 5) { ping(); return }
-            guard let clock else { close(message: "Le délai du réseau est trop variable pour se synchroniser."); return }
+            guard let clock else { close(message: String(localized: "Network latency varies too much to synchronize playback.")); return }
             send(Signal(kind: .clock, offset: clock.offset, latency: clock.roundTrip))
             markReady(roundTrip: clock.roundTrip)
         case .clock:
@@ -1434,7 +1434,7 @@ final class MusicSharingSession: ObservableObject {
 
     private func recoverAction(_ number: Int) {
         guard remoteSupportsSharedControls, phase == .ready else {
-            close(message: "La commande de lecture n’a pas pu être synchronisée.")
+            close(message: String(localized: "Could not synchronize the playback command."))
             return
         }
         if isHost {
@@ -1444,12 +1444,12 @@ final class MusicSharingSession: ObservableObject {
             send(Signal(kind: .requestPlayback, wantsPlayback: false))
         }
         failure = tunnel == nil
-            ? "La commande de lecture est arrivée trop tard. Tu peux reprendre l’écoute."
-            : "Le Bluetooth n’a pas pu lancer la lecture à temps. Tu peux reprendre l’écoute."
+            ? String(localized: "The playback command arrived too late. You can resume listening.")
+            : String(localized: "Bluetooth could not start playback in time. You can resume listening.")
     }
 
     private func rejectProtocol() {
-        close(message: "La session n’a pas pu se synchroniser. Réessaie depuis SoundShare.")
+        close(message: String(localized: "Could not synchronize the session. Try again from SoundShare."))
     }
 
     private func setTimeout(seconds: TimeInterval, message: String) {

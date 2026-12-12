@@ -4,6 +4,12 @@ A free, open-source, ad-free music player for Mac, iPhone, and iPad. Build an of
 
 [Download MaxMusic](https://github.com/bgw6md6g7v-dot/MaxMusic/releases) · [Installation guide](docs/install.md) · [Report a bug](https://github.com/bgw6md6g7v-dot/MaxMusic/issues/new?template=bug.md) · [Français](docs/fr/README.md) · [Español](docs/es/README.md)
 
+## Screenshots
+
+![MaxMusic on Mac with the Songs library and player controls](docs/screenshots/macos-library.png)
+
+[Browse genres and moods](docs/screenshots/macos-search.png). Screenshots use a synthetic demo library.
+
 ## Choose your build
 
 | Platform | Download | Requirements |

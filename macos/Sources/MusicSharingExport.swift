@@ -7,12 +7,12 @@ func exportMusicSharingFile(_ source: URL, title: String) {
     Task {
         let suffix = await Task.detached(priority: .userInitiated) { sharingAudioSuffix(source) }.value
         guard let suffix else {
-            showMusicSharingExportError("Le format de cette copie audio n’a pas pu être identifié.")
+            showMusicSharingExportError(String(localized: "Could not identify the format of this audio copy."))
             return
         }
 
         let panel = NSSavePanel()
-        panel.title = "Enregistrer le fichier audio"
+        panel.title = String(localized: "Save Audio File")
         panel.isExtensionHidden = false
         if let contentType = UTType(filenameExtension: suffix) {
             panel.allowedContentTypes = [contentType]
@@ -20,7 +20,7 @@ func exportMusicSharingFile(_ source: URL, title: String) {
         let separators = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/:"))
         let cleanName = title.components(separatedBy: separators).joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let base = cleanName.isEmpty || cleanName.hasPrefix(".") ? "Titre" : String(cleanName.prefix(80))
+        let base = cleanName.isEmpty || cleanName.hasPrefix(".") ? String(localized: "Title") : String(cleanName.prefix(80))
         panel.nameFieldStringValue = base + "." + suffix
         guard await panel.begin() == .OK, let destination = panel.url else { return }
 
@@ -35,7 +35,7 @@ func exportMusicSharingFile(_ source: URL, title: String) {
                 try manager.moveItem(at: temporaryCopy, to: destination)
             }.value
         } catch {
-            showMusicSharingExportError("La copie n’a pas abouti. Vérifiez le dossier de destination ou choisissez un autre nom.")
+            showMusicSharingExportError(String(localized: "Could not copy the file. Check the destination folder or choose a different name."))
         }
     }
 }
@@ -64,7 +64,7 @@ private func sharingAudioSuffix(_ source: URL) -> String? {
 @MainActor
 private func showMusicSharingExportError(_ message: String) {
     let alert = NSAlert()
-    alert.messageText = "Enregistrement du fichier audio"
+    alert.messageText = String(localized: "Saving Audio File")
     alert.informativeText = message
     alert.alertStyle = .warning
     alert.addButton(withTitle: "OK")

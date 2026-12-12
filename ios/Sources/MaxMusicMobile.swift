@@ -45,18 +45,27 @@ private struct MobileMusicView: View {
     @State private var repeatTrack = false
     @State private var mobileNotice: String?
 
-    private enum SearchScope: String, CaseIterable {
-        case tracks = "Titres"
-        case playlists = "Playlists"
+    private enum SearchScope: CaseIterable {
+        case tracks, playlists
         #if MAXMUSIC_PRIVATE_SOURCES
-        case youtube = "YouTube"
+        case youtube
         #endif
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .tracks: "Tracks"
+            case .playlists: "Playlists"
+            #if MAXMUSIC_PRIVATE_SOURCES
+            case .youtube: "YouTube"
+            #endif
+            }
+        }
 
         var placeholder: String {
             #if MAXMUSIC_PRIVATE_SOURCES
-            if self == .youtube { return "Titre ou lien YouTube" }
+            if self == .youtube { return String(localized: "Track or YouTube link") }
             #endif
-            return "Titre, artiste ou lien audio"
+            return String(localized: "Track, artist, or audio link")
         }
     }
 
@@ -162,17 +171,17 @@ private struct MobileMusicView: View {
         .onChange(of: player.onlineFailure) { _, error in
             if let error { model.failure = error }
         }
-        .confirmationDialog("Retirer de la bibliothèque ?", isPresented: Binding(
+        .confirmationDialog("Remove from Library?", isPresented: Binding(
             get: { model.removal != nil },
             set: { if !$0 { model.removal = nil } }
         ), titleVisibility: .visible) {
             if let track = model.removal {
-                Button("Retirer la copie", role: .destructive) { remove(track) }
+                Button("Remove Copy", role: .destructive) { remove(track) }
             }
         } message: {
-            Text("\(MobileProduct.name) retire sa copie importée de la bibliothèque.")
+            Text("\(MobileProduct.name) will remove its imported copy from the library.")
         }
-        .alert("Musique", isPresented: Binding(
+        .alert("Music", isPresented: Binding(
             get: { model.failure != nil },
             set: { if !$0 { model.failure = nil } }
         )) {
@@ -188,28 +197,28 @@ private struct MobileMusicView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
                     TextField(searchScope.placeholder, text: $onlineInput)
-                        .accessibilityLabel("Rechercher un titre ou un artiste")
+                        .accessibilityLabel("Search for a track or artist")
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .submitLabel(.search)
                         .focused($searchFocused)
                         .onSubmit(openOnline)
                     if !onlineInput.isEmpty {
-                        Button("Rechercher", systemImage: "arrow.right.circle.fill", action: openOnline)
+                        Button("Search", systemImage: "arrow.right.circle.fill", action: openOnline)
                             .buttonStyle(.borderless)
                             .labelStyle(.iconOnly)
                             .frame(minWidth: 44, minHeight: 44)
                     }
                 }
-                Picker("Source de recherche", selection: Binding(get: { searchScope }, set: { selectSearchScope($0) })) {
-                    ForEach(SearchScope.allCases, id: \.self) { scope in Text(scope.rawValue).tag(scope) }
+                Picker("Search Scope", selection: Binding(get: { searchScope }, set: { selectSearchScope($0) })) {
+                    ForEach(SearchScope.allCases, id: \.self) { scope in Text(scope.title).tag(scope) }
                 }
                 .pickerStyle(.segmented)
             } header: {
-                Text("Recherche")
+                Text("Search")
             } footer: {
                 if searchScope == .tracks {
-                    Text("Recherche utilisant l’API Openverse. MaxMusic est une application indépendante d’Openverse.")
+                    Text("Search uses the Openverse API. MaxMusic is independent of Openverse.")
                 }
             }
 
@@ -223,7 +232,7 @@ private struct MobileMusicView: View {
                         } else {
                             ProgressView(download.title)
                         }
-                        Button("Annuler", systemImage: "xmark.circle") { downloadTask?.cancel() }
+                        Button("Cancel", systemImage: "xmark.circle") { downloadTask?.cancel() }
                             .buttonStyle(.borderless)
                     }
                 }
@@ -231,7 +240,7 @@ private struct MobileMusicView: View {
                     HStack {
                         Text(mobileNotice).foregroundStyle(.secondary)
                         Spacer(minLength: 4)
-                        Button("Masquer", systemImage: "xmark") { self.mobileNotice = nil }
+                        Button("Dismiss", systemImage: "xmark") { self.mobileNotice = nil }
                             .buttonStyle(.borderless)
                             .labelStyle(.iconOnly)
                     }
@@ -244,14 +253,14 @@ private struct MobileMusicView: View {
                     Label("Playlists", systemImage: "music.note.list")
                 }
             } header: {
-                Text("Bibliothèque")
+                Text("Library")
             }
 
-            Section("Titres hors ligne") {
+            Section("Offline Tracks") {
                 if model.loading || (model.tracks.isEmpty && model.isImporting) {
-                    ProgressView(model.isImporting ? "Importation…" : "Chargement…")
+                    ProgressView(model.isImporting ? LocalizedStringKey("Importing…") : "Loading…")
                 } else if model.tracks.isEmpty {
-                    Button("Importer un fichier", systemImage: "plus") { model.showsImporter = true }
+                    Button("Import Audio", systemImage: "plus") { model.showsImporter = true }
                 } else {
                     ForEach(model.tracks) { track in libraryRow(track) }
                 }
@@ -279,8 +288,8 @@ private struct MobileMusicView: View {
             }
             if !model.tracks.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
-                    if model.isImporting { ProgressView().accessibilityLabel("Importation…") }
-                    else { Button("Importer", systemImage: "plus") { model.showsImporter = true } }
+                    if model.isImporting { ProgressView().accessibilityLabel("Importing…") }
+                    else { Button("Import", systemImage: "plus") { model.showsImporter = true } }
                 }
             }
         }
@@ -302,17 +311,17 @@ private struct MobileMusicView: View {
     private var youtubeSection: some View {
         Section("YouTube") {
             if searchLoading {
-                ProgressView("Recherche YouTube…")
+                ProgressView("Searching YouTube…")
             } else if let searchError {
                 Label(searchError, systemImage: "exclamationmark.circle").foregroundStyle(.secondary)
-                Button("Réessayer", systemImage: "arrow.clockwise") {
+                Button("Try Again", systemImage: "arrow.clockwise") {
                     if let youtubeRequest { runYouTube(youtubeRequest) }
                 }
             } else if youtubeResults.isEmpty {
-                Text("Aucun résultat YouTube.").foregroundStyle(.secondary)
+                Text("No YouTube results.").foregroundStyle(.secondary)
             }
             if !searchLoading, searchError == nil, case .search(let query, let kind) = youtubeRequest {
-                Button(kind == .video ? "Rechercher des playlists YouTube" : "Rechercher des titres YouTube",
+                Button(kind == .video ? "Search YouTube Playlists" : "Search YouTube Tracks",
                        systemImage: kind == .video ? "music.note.list" : "music.note") {
                     runYouTube(.search(query, kind == .video ? .playlist : .video))
                 }
@@ -325,15 +334,15 @@ private struct MobileMusicView: View {
                     }
                     if result.kind == .video {
                         HStack(spacing: 16) {
-                            Button("Écouter", systemImage: "play.fill") { startYouTubeResult(result) }
-                            Button("Ajouter à une playlist", systemImage: "text.badge.plus") {
+                            Button("Play", systemImage: "play.fill") { startYouTubeResult(result) }
+                            Button("Add to Playlist", systemImage: "text.badge.plus") {
                                 playlistItem = .youtubeVideo(id: result.id, title: result.title)
                             }
                             .labelStyle(.iconOnly)
                         }
                         .buttonStyle(.borderless)
                     } else {
-                        Button("Afficher les titres", systemImage: "music.note.list") { runYouTube(.playlist(result.id)) }
+                        Button("View Tracks", systemImage: "music.note.list") { runYouTube(.playlist(result.id)) }
                             .buttonStyle(.borderless)
                     }
                 }
@@ -344,22 +353,22 @@ private struct MobileMusicView: View {
     #endif
 
     private var catalogSection: some View {
-        Section(selectedPlaylist ?? "Résultats") {
+        Section(selectedPlaylist ?? String(localized: "Results")) {
             if selectedPlaylist != nil {
-                Button("Tous les résultats", systemImage: "chevron.left") {
+                Button("All Results", systemImage: "chevron.left") {
                     if let searchTerm { searchCatalog(searchTerm) }
                 }
                 if !catalog.isEmpty {
-                    Button("Enregistrer la playlist", systemImage: "plus", action: saveResultPlaylist)
+                    Button("Save Playlist", systemImage: "plus", action: saveResultPlaylist)
                 }
             }
             if searchLoading {
-                ProgressView(catalog.isEmpty ? "Recherche…" : "Recherche dans les autres catalogues…")
+                ProgressView(catalog.isEmpty ? LocalizedStringKey("Searching…") : "Searching other catalogs…")
             } else if let searchError {
                 Label(searchError, systemImage: "exclamationmark.circle").foregroundStyle(.secondary)
-                Button("Réessayer", systemImage: "arrow.clockwise", action: openOnline)
+                Button("Try Again", systemImage: "arrow.clockwise", action: openOnline)
             } else if catalog.isEmpty && playlists.isEmpty {
-                Text(unavailableSources == 0 ? "Aucun résultat trouvé." : "Aucun titre trouvé dans les catalogues disponibles.")
+                Text(unavailableSources == 0 ? LocalizedStringKey("No results found.") : "No tracks found in the available catalogs.")
                     .foregroundStyle(.secondary)
             }
             ForEach(playlists) { playlist in
@@ -391,9 +400,9 @@ private struct MobileMusicView: View {
                     if model.tracks.contains(where: { $0.catalogID == track.id }) {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(.secondary)
-                            .accessibilityLabel("Disponible hors ligne")
+                            .accessibilityLabel("Available offline")
                     } else if let url = track.downloadURL {
-                        Button("Télécharger \(track.title)", systemImage: "arrow.down.circle") {
+                        Button("Download \(track.title)", systemImage: "arrow.down.circle") {
                             startDownload(url, title: track.title, attribution: track.downloadAttribution ?? track.attribution, catalogID: track.id)
                         }
                         .labelStyle(.iconOnly)
@@ -402,19 +411,19 @@ private struct MobileMusicView: View {
                         .disabled(download != nil)
                     }
                     Menu {
-                        Button("Ajouter à une playlist", systemImage: "text.badge.plus") {
+                        Button("Add to Playlist", systemImage: "text.badge.plus") {
                             playlistItem = .catalogAudio(id: track.id, title: track.title)
                         }
                         if let sourcePage = track.sourcePage {
                             Link(destination: sourcePage) { Label("Source", systemImage: "link") }
                         }
                         if let licensePage = track.licensePage {
-                            Link(destination: licensePage) { Label("Licence", systemImage: "doc.text") }
+                            Link(destination: licensePage) { Label("License", systemImage: "doc.text") }
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                             .frame(minWidth: 44, minHeight: 44)
-                            .accessibilityLabel("Actions pour \(track.title)")
+                            .accessibilityLabel("Actions for \(track.title)")
                     }
                     .buttonStyle(.borderless)
                 }
@@ -441,18 +450,18 @@ private struct MobileMusicView: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(player.track?.id == track.id ? .isSelected : [])
             Menu {
-                Button("Ajouter à une playlist", systemImage: "text.badge.plus") { playlistItem = .local(track.id) }
+                Button("Add to Playlist", systemImage: "text.badge.plus") { playlistItem = .local(track.id) }
                 if track.permitsLocalEditing {
-                    Button("Modifier l’audio", systemImage: "waveform.path", action: { startEditing(track) })
+                    Button("Edit Audio", systemImage: "waveform.path", action: { startEditing(track) })
                     audioShareLink(track)
                 }
-                Button("Retirer de la bibliothèque", systemImage: "trash", role: .destructive) {
+                Button("Remove from Library", systemImage: "trash", role: .destructive) {
                     model.removal = track
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel("Actions pour \(track.title)")
+                    .accessibilityLabel("Actions for \(track.title)")
             }
             .buttonStyle(.borderless)
         }
@@ -633,7 +642,7 @@ private struct MobileMusicView: View {
         Task {
             do {
                 let playlist = try await model.store.createPlaylist(name: String(title.prefix(80)), items: items)
-                mobileNotice = playlist.name + " · Playlist enregistrée"
+                mobileNotice = String(localized: "\(playlist.name) · Playlist saved")
             } catch { model.failure = error.localizedDescription }
         }
     }
@@ -707,7 +716,7 @@ private struct MobileMusicView: View {
                     }
                 }
                 model.tracks = try await model.store.tracks()
-                mobileNotice = track.title + " · Disponible hors ligne"
+                mobileNotice = String(localized: "\(track.title) · Available offline")
             } catch {
                 if !Task.isCancelled { model.failure = error.localizedDescription }
             }
@@ -726,7 +735,7 @@ private struct MobileMusicView: View {
             return id
         }
         guard !missing.isEmpty else {
-            mobileNotice = "Les titres téléchargeables sont déjà disponibles hors ligne."
+            mobileNotice = String(localized: "All downloadable tracks are already available offline.")
             return
         }
         let batch = Array(missing.prefix(100))
@@ -768,9 +777,9 @@ private struct MobileMusicView: View {
             if completed == 0, let failure { model.failure = failure }
             else {
                 let skipped = missing.count - completed - streamingOnly
-                let partial = skipped > 0 ? " · \(skipped) à terminer" : ""
-                let online = streamingOnly > 0 ? " · \(streamingOnly) en streaming uniquement" : ""
-                mobileNotice = "\(completed) titre(s) disponible(s) hors ligne" + partial + online
+                let partial = skipped > 0 ? String(localized: " · \(skipped) unfinished") : ""
+                let online = streamingOnly > 0 ? String(localized: " · \(streamingOnly) streaming only") : ""
+                mobileNotice = String(localized: "\(completed) tracks available offline") + partial + online
             }
         }
     }
@@ -800,7 +809,7 @@ private struct MobileMusicView: View {
             if let track = model.tracks.first(where: { $0.videoID == id }) {
                 play(track)
             } else {
-                mobileNotice = "« \(title) » est indisponible sans une copie audio locale."
+                mobileNotice = String(localized: "“\(title)” requires a local audio copy.")
                 if queue.indices.contains(index + 1) {
                     playQueued(index + 1, continuingPlayback: continuingPlayback)
                 } else {
@@ -864,11 +873,11 @@ private struct MobileMusicView: View {
                         .padding(24)
                 }
             } else {
-                ContentUnavailableView("Lecteur", systemImage: "play.circle",
-                                       description: Text("Choisis un titre en ligne ou dans ta bibliothèque."))
+                ContentUnavailableView("Player", systemImage: "play.circle",
+                                       description: Text("Choose a track online or from your library."))
             }
         }
-        .navigationTitle("Lecteur")
+        .navigationTitle("Player")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { listeningButton }
@@ -892,7 +901,7 @@ private struct MobileMusicView: View {
                     .lineLimit(1)
                     .accessibilityLabel("SoundShare · \(title)")
                 if soundShare.isBuffering {
-                    ProgressView("Préparation du son…")
+                    ProgressView("Preparing audio…")
                         .controlSize(.small)
                         .font(.caption)
                 }
@@ -922,9 +931,9 @@ private struct MobileMusicView: View {
                 .accessibilityAddTraits(.isHeader)
             if player.isLoadingOnline {
                 HStack {
-                    ProgressView("Préparation du titre…").font(.callout)
+                    ProgressView("Preparing track…").font(.callout)
                     Spacer()
-                    Button("Annuler", systemImage: "xmark.circle", action: stopPlayback)
+                    Button("Cancel", systemImage: "xmark.circle", action: stopPlayback)
                         .labelStyle(.iconOnly)
                 }
             } else if player.isPlaying, player.duration > 0 {
@@ -936,44 +945,44 @@ private struct MobileMusicView: View {
             }
             HStack(spacing: 12) {
                 if let queuePosition {
-                    Button("Précédent", systemImage: "backward.end.fill") { playQueued(queuePosition - 1) }
+                    Button("Previous", systemImage: "backward.end.fill") { playQueued(queuePosition - 1) }
                         .disabled(queuePosition == 0)
                         .labelStyle(.iconOnly)
                 }
                 playButton
                 if let queuePosition {
-                    Button("Suivant", systemImage: "forward.end.fill") { playQueued(queuePosition + 1) }
+                    Button("Next", systemImage: "forward.end.fill") { playQueued(queuePosition + 1) }
                         .disabled(!queue.indices.contains(queuePosition + 1))
                         .labelStyle(.iconOnly)
                 }
                 Spacer(minLength: 0)
                 Menu {
-                    Button(repeatTrack ? "Désactiver la boucle" : "Lire en boucle", systemImage: "repeat") {
+                    Button(repeatTrack ? LocalizedStringKey("Turn Off Repeat") : "Repeat Track", systemImage: "repeat") {
                         repeatTrack.toggle()
                     }
                     if let track = player.track {
                         if player.isTemporaryShare {
-                            Button("Arrêter", systemImage: "stop.fill", action: stopPlayback)
+                            Button("Stop", systemImage: "stop.fill", action: stopPlayback)
                         } else if track.permitsLocalEditing {
-                            Button("Modifier l’audio", systemImage: "waveform.path") { startEditing(track) }
+                            Button("Edit Audio", systemImage: "waveform.path") { startEditing(track) }
                             audioShareLink(track)
                         }
                     } else if player.onlineSource != nil {
                         if let url = player.onlineDownloadURL {
-                            Button("Télécharger", systemImage: "arrow.down.circle") {
+                            Button("Download", systemImage: "arrow.down.circle") {
                                 startDownload(url, title: title, attribution: player.onlineDownloadAttribution, catalogID: player.catalogID)
                             }
                             .disabled(download != nil)
                         }
-                        Button("Arrêter", systemImage: "stop.fill", action: stopPlayback)
+                        Button("Stop", systemImage: "stop.fill", action: stopPlayback)
                     }
                 } label: {
-                    Label("Options de lecture", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                    Label("Playback Options", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
                 }
             }
             .controlSize(.large)
             if player.onlineSource != nil, !player.isLoadingOnline, !player.canPrepareForSharing {
-                Text("Ce titre est disponible en écoute individuelle.")
+                Text("This track is for individual listening.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -989,7 +998,7 @@ private struct MobileMusicView: View {
                                   set: { player.seek(to: $0) }),
                    in: 0...max(0.01, player.duration))
                 .disabled(soundShare.activePeer != nil)
-                .accessibilityLabel("Position de lecture")
+                .accessibilityLabel("Playback Position")
             HStack {
                 Text(clock(player.position))
                 Spacer()
@@ -1003,7 +1012,7 @@ private struct MobileMusicView: View {
 
     private var playButton: some View {
         let isPlaying = soundShare.activePeer != nil ? soundShare.isPlaying || soundShare.isBuffering : player.isPlaying
-        return Button(isPlaying ? "Pause" : "Lire", systemImage: isPlaying ? "pause.fill" : "play.fill") {
+        return Button(isPlaying ? String(localized: "Pause") : String(localized: "Play"), systemImage: isPlaying ? "pause.fill" : "play.fill") {
             if soundShare.requestPlaying(!isPlaying) { return }
             if isPlaying { player.pause() }
             else {
@@ -1024,7 +1033,7 @@ private struct MobileMusicView: View {
     private func audioShareLink(_ track: MobileTrack) -> some View {
         ShareLink(item: MobileAudioExport(track: track, url: model.store.audioURL(for: track)),
                   preview: SharePreview(track.title, image: Image(systemName: "music.note"))) {
-            Label("Partager le fichier", systemImage: "square.and.arrow.up")
+            Label("Share Audio File", systemImage: "square.and.arrow.up")
         }
     }
 
@@ -1071,7 +1080,7 @@ private final class MobileQueueTransition {
 
     func start(onExpiration: @escaping @MainActor () -> Void) {
         #if os(iOS)
-        taskID = UIApplication.shared.beginBackgroundTask(withName: "MaxMusic · prochain titre") { [weak self] in
+        taskID = UIApplication.shared.beginBackgroundTask(withName: "MaxMusic · next track") { [weak self] in
             MainActor.assumeIsolated {
                 onExpiration()
                 self?.finish()

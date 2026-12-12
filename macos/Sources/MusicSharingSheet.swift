@@ -63,7 +63,7 @@ struct MusicSharingSheet: View {
             contactList
                 .navigationTitle("SoundShare")
                 .navigationBarTitleDisplayMode(.large)
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher")
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: String(localized: "Search"))
         }
         .presentationDragIndicator(.visible)
         .accessibilityAction(.escape) { dismiss() }
@@ -83,7 +83,7 @@ struct MusicSharingSheet: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                TextField("Rechercher un contact", text: $query)
+                TextField(String(localized: "Search for a contact"), text: $query)
                     .textFieldStyle(.plain)
             }
             .padding(.horizontal, 9)
@@ -144,7 +144,7 @@ struct MusicSharingSheet: View {
                 SoundShareAvatar(profile: nearby.profile, size: 33)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(nearby.profile.name).font(.headline)
-                    Text("Mon profil").font(.subheadline).foregroundStyle(.secondary)
+                    Text(String(localized: "My Profile")).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.forward")
@@ -157,19 +157,19 @@ struct MusicSharingSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Modifier mon profil")
+        .accessibilityLabel(String(localized: "Edit My Profile"))
         .accessibilityValue(nearby.profile.name)
-        .help("Modifier mon profil")
+        .help(String(localized: "Edit My Profile"))
     }
 
     private var emptyMessage: some View {
         Group {
             if !searchTerm.isEmpty {
-                Text("Aucun contact trouvé")
+                Text(String(localized: "No Contacts Found"))
             } else if let status = nearby.status, !nearby.scanReady {
                 Text(status)
             } else {
-                Text(nearby.scanReady ? "Personne à proximité" : "Recherche à proximité…")
+                Text(nearby.scanReady ? String(localized: "No One Nearby") : String(localized: "Looking for nearby devices…"))
             }
         }
         .font(.callout)
@@ -194,7 +194,7 @@ struct MusicSharingSheet: View {
             contacts[sender.key] = Contact(id: sender.key, profile: sender.profile, peer: peers[sender.key], isSaved: false)
         }
         if let peer = activePeer ?? pendingPeer, contacts[peer] == nil {
-            contacts[peer] = Contact(id: peer, profile: .init(name: "Écoute partagée"), peer: nil, isSaved: false)
+            contacts[peer] = Contact(id: peer, profile: .init(name: String(localized: "Shared Listening")), peer: nil, isSaved: false)
         }
         let query = searchTerm
         let filtered = contacts.values.filter { contact in
@@ -252,9 +252,9 @@ struct MusicSharingSheet: View {
             }
             .buttonStyle(.borderless)
             .disabled(!(inSession || isPending || canJoin))
-            .accessibilityLabel(inSession ? "Quitter l’écoute avec \(name)"
-                : isPending ? "Annuler la connexion avec \(name)" : "Rejoindre \(name)")
-            .help(inSession ? "Quitter l’écoute" : isPending ? "Annuler la connexion" : "Rejoindre")
+            .accessibilityLabel(inSession ? String(localized: "Leave session with \(name)")
+                : isPending ? String(localized: "Cancel connection to \(name)") : String(localized: "Join \(name)"))
+            .help(inSession ? String(localized: "Leave Session") : isPending ? String(localized: "Cancel Connection") : String(localized: "Join"))
             .opacity(canJoin || inSession || isPending ? 1 : 0.4)
 
             Button {
@@ -270,8 +270,8 @@ struct MusicSharingSheet: View {
             }
             .buttonStyle(.borderless)
             .disabled(!contact.isSaved && contact.peer == nil)
-            .accessibilityLabel(contact.isSaved ? "Retirer \(name) des amis" : "Ajouter \(name) aux amis")
-            .help(contact.isSaved ? "Retirer des amis" : "Ajouter aux amis")
+            .accessibilityLabel(contact.isSaved ? String(localized: "Remove \(name) from friends") : String(localized: "Add \(name) to friends"))
+            .help(contact.isSaved ? String(localized: "Remove Friend") : String(localized: "Add Friend"))
         }
     }
 
@@ -288,9 +288,9 @@ struct MusicSharingSheet: View {
 
         var description: String {
             switch self {
-            case .nearby: "À proximité"
-            case .listening: "En écoute"
-            case .unavailable: "Hors de portée"
+            case .nearby: String(localized: "Nearby")
+            case .listening: String(localized: "Listening")
+            case .unavailable: String(localized: "Out of Range")
             }
         }
     }
@@ -327,7 +327,7 @@ struct SoundShareProfileEditor: View {
     private var content: some View {
         #if os(macOS)
         VStack(alignment: .leading, spacing: 14) {
-            Text("Modifier le profil")
+            Text(String(localized: "Edit Profile"))
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 18)
@@ -346,7 +346,7 @@ struct SoundShareProfileEditor: View {
         #else
         NavigationStack {
             fields
-                .navigationTitle("Modifier le profil")
+                .navigationTitle(String(localized: "Edit Profile"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { cancelButton }
@@ -362,12 +362,12 @@ struct SoundShareProfileEditor: View {
                 HStack(alignment: .center, spacing: 12) {
                     SoundShareAvatar(profile: draft)
                     VStack(alignment: .leading, spacing: 7) {
-                        Button(draft.image == nil ? "Choisir une image…" : "Changer la photo…", systemImage: "photo") {
+                        Button(draft.image == nil ? String(localized: "Choose Image…") : String(localized: "Change Photo…"), systemImage: "photo") {
                             showsPhotoPicker = true
                         }
                         .disabled(photoTask != nil)
                         if draft.image != nil {
-                            Button("Retirer la photo", systemImage: "trash", role: .destructive) {
+                            Button(String(localized: "Remove Photo"), systemImage: "trash", role: .destructive) {
                                 draft.image = nil
                                 photoError = nil
                             }
@@ -375,33 +375,33 @@ struct SoundShareProfileEditor: View {
                         }
                     }
                 }
-                if photoTask != nil { ProgressView("Préparation de la photo…").controlSize(.small) }
+                if photoTask != nil { ProgressView(String(localized: "Preparing photo…")).controlSize(.small) }
                 if let photoError { feedback(photoError) }
             }
             Section {
-                TextField("Nom affiché", text: $draft.name)
+                TextField(String(localized: "Display Name"), text: $draft.name)
                     #if os(iOS)
                     .textContentType(.nickname)
                     .textInputAutocapitalization(.words)
                     #endif
                     .onSubmit(commit)
             } footer: {
-                Text("Ce nom est visible par les appareils à proximité.")
+                Text(String(localized: "Nearby devices can see this name."))
             }
             if draft.name != original.name, MusicNearbyProfile.nameOnNetwork(draft.name) == nil {
-                feedback("Saisis un nom court, sans saut de ligne.")
+                feedback(String(localized: "Enter a short name without line breaks."))
             }
-            if saveFailed { feedback("Impossible d’enregistrer ce profil.") }
+            if saveFailed { feedback(String(localized: "Could not save this profile.")) }
         }
         .formStyle(.grouped)
     }
 
     private var cancelButton: some View {
-        Button("Annuler", role: .cancel) { dismiss() }
+        Button(String(localized: "Cancel"), role: .cancel) { dismiss() }
     }
 
     private var saveButton: some View {
-        Button("Enregistrer", action: commit)
+        Button(String(localized: "Save"), action: commit)
             .disabled(candidate == nil || photoTask != nil)
     }
 
@@ -426,7 +426,7 @@ struct SoundShareProfileEditor: View {
     private func importPhoto(_ result: Result<URL, Error>) {
         guard case let .success(url) = result else {
             if case let .failure(error) = result, (error as NSError).code != NSUserCancelledError {
-                photoError = "Impossible d’ouvrir cette image."
+                photoError = String(localized: "Could not open this image.")
             }
             return
         }
@@ -437,7 +437,7 @@ struct SoundShareProfileEditor: View {
             guard !Task.isCancelled else { return }
             photoTask = nil
             if let image { draft.image = image }
-            else { photoError = "Impossible de préparer cette image." }
+            else { photoError = String(localized: "Could not prepare this image.") }
         }
     }
 }
@@ -513,7 +513,7 @@ struct SoundShareMark: View {
                 }
             }
             .accessibilityLabel("SoundShare")
-            .accessibilityValue(hasOffer ? "Invitation reçue" : "")
+            .accessibilityValue(hasOffer ? String(localized: "Invitation Received") : "")
             .onReceive(nearby.$offer.map { $0 != nil }.removeDuplicates()) { hasOffer = $0 }
     }
 }
@@ -535,7 +535,7 @@ struct MusicSoundShareControl: View {
         .buttonStyle(MusicPlayerButtonStyle(selected: isPresented || active))
         .accessibilityLabel("SoundShare")
         .accessibilityAddTraits(isPresented ? .isSelected : [])
-        .help("Écouter à plusieurs avec SoundShare")
+        .help(String(localized: "Listen Together with SoundShare"))
         .popover(isPresented: $isPresented, arrowEdge: .top) {
             MusicSoundSharePopover(sharing: sharing, editProfile: editProfile)
         }

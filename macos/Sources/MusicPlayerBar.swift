@@ -10,11 +10,10 @@ enum MusicPlaybackPanel {
         }
     }
 
-    func title(in locale: Locale) -> String {
-        let french = locale.language.languageCode == .french
+    var title: String {
         return switch self {
-        case .lyrics: french ? "Paroles" : "Lyrics"
-        case .queue: french ? "File d’attente" : "Queue"
+        case .lyrics: String(localized: "Lyrics")
+        case .queue: String(localized: "Queue")
         }
     }
 }
@@ -33,7 +32,7 @@ struct MusicQueueButton: View {
     let action: () -> Void
 
     var body: some View {
-        playerIcon("File d’attente", symbol: "list.bullet",
+        playerIcon(String(localized: "Queue"), symbol: "list.bullet",
                    selected: isOpen, action: action)
             .accessibilityAddTraits(isOpen ? .isSelected : [])
     }
@@ -57,7 +56,7 @@ struct MusicPlayerBar: View {
             }
         }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Lecteur")
+            .accessibilityLabel(String(localized: "Player"))
     }
 
     private var floatingPlayer: some View {
@@ -80,7 +79,7 @@ struct MusicPlayerBar: View {
                 metadata(maxWidth: 182)
                     .frame(maxWidth: .infinity, minHeight: 39)
                     .padding(.horizontal, 32)
-                playerIcon("Agrandir MaxMusic", symbol: "arrow.up.left.and.arrow.down.right", action: expand)
+                playerIcon(String(localized: "Expand MaxMusic"), symbol: "arrow.up.left.and.arrow.down.right", action: expand)
             }
             if let track = music.playback.track, !preparing, !playsSharedStream {
                 MusicProgressControl(music: music, playing: playing, showsTimes: music.playerDisplay.showsTimes)
@@ -140,12 +139,12 @@ struct MusicPlayerBar: View {
 
     private var transportButtons: some View {
         HStack(spacing: MusicPlayerMetrics.controlSpacing) {
-            playerIcon("Titre précédent", symbol: "backward.fill", action: music.previous)
+            playerIcon(String(localized: "Previous Track"), symbol: "backward.fill", action: music.previous)
                 .disabled(playsSharedStream || !music.canGoBack)
-            playerIcon(playing ? "Mettre en pause" : "Lire", symbol: playing ? "pause.fill" : "play.fill",
+            playerIcon(playing ? String(localized: "Pause") : String(localized: "Play"), symbol: playing ? "pause.fill" : "play.fill",
                        action: playOrPause)
                 .disabled(!playsSharedStream && (preparing || (music.playback.track == nil && !music.canAdvance)))
-            playerIcon("Titre suivant", symbol: "forward.fill", action: music.next)
+            playerIcon(String(localized: "Next Track"), symbol: "forward.fill", action: music.next)
                 .disabled(playsSharedStream || !music.canAdvance)
         }
     }
@@ -153,13 +152,13 @@ struct MusicPlayerBar: View {
     private func metadata(maxWidth: CGFloat) -> some View {
         let title = playsSharedStream ? soundShare.title : music.playback.track?.title
         return VStack(spacing: 2) {
-            Text(title ?? "Aucune lecture")
+            Text(title ?? String(localized: "Nothing Playing"))
                 .font(.callout.weight(.semibold))
                 .foregroundStyle(title == nil ? .secondary : .primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .help(preparing ? "Préparation du titre…" : title ?? "Aucune lecture")
-                .accessibilityValue(preparing ? "En préparation" : "")
+                .help(preparing ? String(localized: "Preparing track…") : title ?? String(localized: "Nothing Playing"))
+                .accessibilityValue(preparing ? String(localized: "Preparing") : "")
             if music.playerDisplay.showsArtist, !playsSharedStream,
                let artist = music.playback.track?.artist, !artist.isEmpty {
                 Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -196,11 +195,11 @@ private struct MusicPlaybackOrderControls: View {
 
     var body: some View {
         HStack(spacing: 1) {
-            playerIcon("Lecture aléatoire", symbol: "shuffle",
+            playerIcon(String(localized: "Shuffle"), symbol: "shuffle",
                        selected: shuffled, action: toggleShuffle)
-                .accessibilityValue(shuffled ? "Activée" : "Désactivée")
+                .accessibilityValue(shuffled ? String(localized: "On") : String(localized: "Off"))
                 .accessibilityAddTraits(shuffled ? .isSelected : [])
-            playerIcon("Boucle · \(repeatLabel)", symbol: repeatMode == .track ? "repeat.1" : "repeat",
+            playerIcon(String(localized: "Repeat · \(repeatLabel)"), symbol: repeatMode == .track ? "repeat.1" : "repeat",
                        selected: repeatMode != .off) {
                 switch repeatMode {
                 case .off: setRepeatMode(.playlist)
@@ -213,14 +212,14 @@ private struct MusicPlaybackOrderControls: View {
         .padding(.horizontal, 4)
         .background(.primary.opacity(0.06), in: .capsule)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Ordre de lecture")
+        .accessibilityLabel(String(localized: "Playback Order"))
     }
 
     private var repeatLabel: String {
         switch repeatMode {
-        case .track: "Titre"
-        case .playlist: "Playlist ou file en cours"
-        case .off: "Désactivée"
+        case .track: String(localized: "Title")
+        case .playlist: String(localized: "Current Playlist or Queue")
+        case .off: String(localized: "Off")
         }
     }
 }
@@ -265,7 +264,7 @@ private struct MusicProgressControl: View {
                 seekTrack(position, duration: duration)
             } else {
                 Capsule().fill(.secondary.opacity(0.25)).frame(height: 3)
-                    .accessibilityLabel("Position de lecture indisponible")
+                    .accessibilityLabel(String(localized: "Playback Position Unavailable"))
             }
             if showsTimes {
                 Text(position.duration.map(clock) ?? "—")
@@ -311,8 +310,8 @@ private struct MusicProgressControl: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Position de lecture")
-        .accessibilityValue("\(clock(elapsed)) sur \(clock(duration))")
+        .accessibilityLabel(String(localized: "Playback Position"))
+        .accessibilityValue(String(localized: "\(clock(elapsed)) of \(clock(duration))"))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: music.seek(to: elapsed + 5)
@@ -336,17 +335,17 @@ private struct MusicVolumeControl: View {
     @State private var showingVolume = false
 
     var body: some View {
-        playerIcon("Volume et arrêt", symbol: symbol, selected: showingVolume) {
+        playerIcon(String(localized: "Volume and Stop"), symbol: symbol, selected: showingVolume) {
             showingVolume.toggle()
         }
-            .accessibilityValue(music.isMuted ? "Muet" : volumeLabel)
+            .accessibilityValue(music.isMuted ? String(localized: "Muted") : volumeLabel)
             .popover(isPresented: $showingVolume, arrowEdge: .top) {
                 HStack(spacing: 10) {
-                    musicIcon(music.isMuted ? "Rétablir le son" : "Couper le son", symbol: symbol, action: music.toggleMute)
+                    musicIcon(music.isMuted ? String(localized: "Unmute") : String(localized: "Mute"), symbol: symbol, action: music.toggleMute)
                     Slider(value: Binding(get: { music.volume }, set: music.setVolume), in: 0...1)
-                        .accessibilityLabel("Volume de lecture")
+                        .accessibilityLabel(String(localized: "Playback Volume"))
                         .accessibilityValue(volumeLabel)
-                    musicIcon("Arrêter la lecture", symbol: "stop.fill") { music.stop(); showingVolume = false }
+                    musicIcon(String(localized: "Stop Playback"), symbol: "stop.fill") { music.stop(); showingVolume = false }
                         .disabled(music.playback.track == nil)
                 }
                 .padding(10)

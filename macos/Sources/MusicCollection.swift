@@ -47,7 +47,7 @@ final class MusicCollection: ObservableObject {
             )
         } catch {
             readable = false
-            self.error = "La collection enregistrée est illisible. Son fichier est conservé."
+            self.error = String(localized: "The saved collection cannot be read. Its file has been kept.")
         }
     }
 
@@ -64,7 +64,7 @@ final class MusicCollection: ObservableObject {
             updated.favorites.remove(at: index)
         } else {
             guard updated.favorites.count < Self.maximumFavorites else {
-                error = "La collection contient déjà 500 favoris."
+                error = String(localized: "The collection already contains 500 favorites.")
                 return
             }
             updated.favorites.insert(track, at: 0)
@@ -81,7 +81,7 @@ final class MusicCollection: ObservableObject {
         }
         var updated = contents
         guard updated.pinnedPlaylistIDs.count < Self.maximumPins else {
-            error = "La bibliothèque contient déjà 100 playlists épinglées."
+            error = String(localized: "The library already contains 100 pinned playlists.")
             return
         }
         updated.pinnedPlaylistIDs.append(playlistID)
@@ -119,7 +119,7 @@ final class MusicCollection: ObservableObject {
 
     private func save(_ updated: Contents) {
         guard readable else {
-            error = "Le fichier de collection doit être lisible avant de pouvoir le modifier."
+            error = String(localized: "The collection file must be readable before it can be edited.")
             return
         }
         guard updated != contents else { return }
@@ -132,7 +132,7 @@ final class MusicCollection: ObservableObject {
             contents = updated
             if error != nil { error = nil }
         } catch {
-            self.error = "La collection musicale n’a pas pu être enregistrée."
+            self.error = String(localized: "Could not save the music collection.")
         }
     }
 }

@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "SoundShare utilise le Bluetooth pour détecter les appareils proches et diffuser le son en l’absence de réseau commun.";
+"NSLocalNetworkUsageDescription" = "SoundShare relie les appareils à proximité et synchronise leur lecture sur le réseau local ou en Wi-Fi direct.";

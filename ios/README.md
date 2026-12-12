@@ -1,49 +1,63 @@
-# MaxMusic pour iPhone et iPad
+# MaxMusic for iPhone and iPad
 
-MaxMusic lit vos fichiers audio et les titres proposés par Audius, Openverse et Wikimedia Commons. Il permet de créer des playlists, d’écouter hors connexion et de découper une piste importée en conservant l’original.
+MaxMusic plays imported audio files and tracks from Audius, Openverse, and Wikimedia Commons. Create playlists, listen offline when a source permits downloading, and trim an imported file while keeping the original.
 
-La recherche utilise l’API Openverse. MaxMusic est une application indépendante et ne bénéficie d’aucun aval ni certification d’Openverse. Lorsque le catalogue fournit un lien de licence ou de provenance, le menu du résultat permet de consulter ces informations. Vérifiez la licence originale avant de réutiliser un titre. [Conditions d’Openverse](https://docs.openverse.org/terms_of_service.html)
+Search uses the Openverse API. MaxMusic is an independent app. Where a catalog provides a source page or license, open it from the track menu. Check the original license before reusing a recording. [Openverse Terms of Service](https://docs.openverse.org/terms_of_service.html)
 
-## Utilisation
+## Listen and organize
 
-1. Touchez **Importer** pour copier un fichier audio depuis Fichiers dans la bibliothèque de MaxMusic.
-2. Saisissez un titre ou un artiste sous **Recherche**. Le bouton **Playlists** interroge Audius. Vous pouvez aussi coller l’URL HTTPS directe d’un fichier audio que vous êtes autorisé à écouter.
-3. Lancez la lecture depuis un résultat ou ajoutez le titre à une playlist. Pour écouter hors connexion, téléchargez les titres dont la source autorise une copie. Conservez l’attribution et suivez la licence de la piste.
-4. Dans la bibliothèque, ouvrez le menu d’une piste éditable pour la découper ou restaurer sa version originale.
+1. Tap **Import Audio** to copy audio files from Files into MaxMusic.
+2. Enter a track title or artist under **Search**. Choose **Playlists** to search Audius playlists. The search field also accepts the direct HTTPS URL of an audio file you can play.
+3. Play a result or add it to a playlist. Use **Download** when available to save an offline copy. Keep the track’s attribution and follow its license.
+4. Open an editable track’s menu in the library to trim it or restore its original.
 
-Sur iPad, la bibliothèque et le lecteur peuvent rester côte à côte. Les commandes de lecture sont aussi accessibles sur l’écran verrouillé. La perte d’une sortie audio suspend la lecture.
+On iPad, the library and player can appear side by side. The player supplies controls on the Lock Screen and pauses when the active audio output is lost. The app defaults to English and supports French through the system’s language preferences.
 
 ## SoundShare
 
-Ouvrez **SoundShare** pour voir les appareils à proximité et rejoindre une écoute en cours. Touchez **Mon profil** pour modifier votre nom ou votre photo. Une pastille verte indique la proximité et une pastille bleue indique une écoute en cours.
+Open **SoundShare** to find nearby devices and join a listening session. Open **My Profile** to edit your name or photo. A green indicator means nearby, and a blue indicator means the person is listening.
 
-SoundShare peut utiliser le réseau local, le Wi-Fi direct ou, pour une liaison compatible, le Bluetooth LE. Autorisez les accès demandés par iOS sur les deux appareils. Partagez uniquement les pistes dont vous possédez les droits ou dont la licence autorise le partage. Les sources réservées à la lecture simple restent protégées par les contrôles du lecteur.
+SoundShare uses the local network, direct Wi-Fi, or Bluetooth LE on supported connections. Grant the relevant iOS permissions on both devices. Only share recordings you own or whose licenses permit sharing. Some sources permit individual streaming only.
 
-## Construire et vérifier
+## Build and test
 
-Prérequis de compilation · macOS et Xcode initialisé avec le SDK iOS 26 ou ultérieur. La cible de déploiement est **iOS et iPadOS 17 ou ultérieur**.
-
-Depuis la racine du dépôt MaxMusic :
+Use a Mac with Xcode initialized and the iOS 26 SDK or newer. The device build targets iOS and iPadOS 17 and later. From the repository root:
 
 ```sh
 zsh ios/Scripts/test.sh
 zsh ios/Scripts/build-ipa.sh
 ```
 
-Le fichier `ios/dist/MaxMusic-iOS-<version>-public.ipa` est optimisé pour la taille et contient un exécutable ARM64. Le script contrôle l’architecture, la signature locale, les métadonnées iPhone et iPad et l’intégrité de l’archive. La compilation publique utilise le SDK Apple et les ressources du dépôt. Le projet reste compilable sans les fichiers de l’édition privée.
+The script writes `ios/dist/MaxMusic-iOS-<version>-public.ipa`. It builds one ARM64 device executable for iPhone and iPad and verifies the archive, signature, device families, app icons and the absence of private runtime components. The checked-in public sources and the Apple SDK are sufficient to build it. To redirect the output, set `MAXMUSIC_IOS_OUTPUT_DIR`.
 
-La signature ad hoc vérifie le paquet en local. Pour installer l’IPA sur un appareil, il faut la signer avec une identité Apple et un profil de provisionnement adaptés. L’identifiant `fr.rafael.MaxMusic.public` sépare les préférences et la bibliothèque de toute installation personnelle de MaxMusic. Importez vos pistes depuis leurs fichiers source pour alimenter cette bibliothèque.
+To build the same public sources for a Simulator on your Mac:
 
-Avant une diffusion, contrôlez sur iPhone et iPad le paysage, la restauration de la bibliothèque après relance, l’écoute sur écran verrouillé, les gestes AirPods, et la continuité d’une session SoundShare sur Wi-Fi puis sur Bluetooth. Les tests synthétiques du dépôt couvrent l’import local, la persistance, le retrait d’une copie et le rejet des téléchargements partiels.
+```sh
+xcodebuild -downloadPlatform iOS
+zsh ios/Scripts/build-ipa.sh --simulator
+xcrun simctl install booted ios/dist/MaxMusic-Simulator.app
+xcrun simctl launch booted fr.rafael.MaxMusic.public
+```
 
-## Organisation des sources
+Boot the desired Simulator first. Use its language settings, or pass `-AppleLanguages '(fr)' -AppleLocale fr_FR` after the bundle identifier when launching, to check the French interface.
 
-| Dossier | Responsabilité |
+### Install on your own device
+
+The IPA uses an ad hoc signature for archive validation. This signature does not provide an Apple development profile. To sideload it, use an IPA signing tool with your own Apple development identity and a provisioning profile for the target device. Select the IPA and the connected iPhone or iPad in the tool, then complete Apple authentication in that tool. iOS can reject an IPA with a profile that excludes the target device or conflicts with an existing installation. [Apple distribution and signing documentation](https://developer.apple.com/documentation/xcode/preparing-your-app-for-distribution)
+
+The public bundle identifier is `fr.rafael.MaxMusic.public`. Keep a consistent identifier and signing team for updates so the device can recognize the app and preserve its library. The public edition has its own local library and preferences. Import files you want to use in that library.
+
+Check the physical-device behaviors before a production release: iPhone and iPad rotation, library persistence, Lock Screen playback, AirPods controls, and Wi-Fi and Bluetooth SoundShare sessions. The repository checks use synthetic files for local import, persistence, removal, and interrupted downloads.
+
+## Source layout
+
+| Path | Contents |
 | --- | --- |
-| `Sources/` | Interface SwiftUI, lecture AVFoundation, bibliothèque locale et catalogues. |
-| `Shared/` | Édition audio et transport SoundShare pour la compilation indépendante d’iOS. |
-| `Assets/` | Icône et monogramme de MaxMusic. |
-| `Scripts/` | Construction de l’IPA et exécution des contrôles locaux. |
-| `Tests/` | Scénarios reproductibles avec un fichier audio synthétique. |
+| `Sources/` | SwiftUI views, AVFoundation playback, local library, and catalogs |
+| `Shared/` | Audio editing and SoundShare transport |
+| `Resources/` | Interface translations and permission descriptions |
+| `Assets/` | App icon and wordmark |
+| `Scripts/` | Build and test commands |
+| `Tests/` | Reproducible checks using synthetic audio |
 
-La recherche envoie les termes saisis aux catalogues externes concernés. SoundShare annonce le profil choisi aux appareils compatibles à portée lorsque la découverte est active. Les copies importées, les playlists et leurs métadonnées sont enregistrées dans la bibliothèque locale de l’app.
+Search sends the entered terms to the relevant catalog providers. When discovery is active, SoundShare advertises the chosen profile to compatible nearby devices. Imported audio, playlists, and their metadata are stored in the app’s library.
