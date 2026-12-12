@@ -1,16 +1,18 @@
 ---
-name: Problème MaxMusic
-about: Signaler un problème reproductible avec le lecteur audio ou SoundShare
+name: Bug report
+about: Report a reproducible problem in MaxMusic
 ---
 
-### Version et environnement
+**MaxMusic version, device and OS**
 
-<!-- Donnez la version de MaxMusic, le modèle et la version de macOS, d’iOS ou d’iPadOS. Indiquez le type de source audio. -->
+**Steps to reproduce**
 
-### Étapes et résultat observé
+1.
+2.
+3.
 
-<!-- Indiquez les étapes et le résultat attendu. Pour SoundShare, précisez le rôle de chaque appareil, le transport et l’état de l’écran. -->
+**Expected and actual result**
 
-### Pièces utiles
+**Relevant context**
 
-<!-- Préférez un fichier audio synthétique. Masquez les informations de compte, les titres privés et les liens personnels. -->
+For playback, name the source type, such as local audio or an online catalogue. For SoundShare, include sender and listener platforms, transport, and lock-screen state. Attach a screenshot or a synthetic sample if helpful. Remove account details, private media, and device identifiers.

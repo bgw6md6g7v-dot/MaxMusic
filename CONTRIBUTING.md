@@ -1,22 +1,17 @@
-# Contribuer à MaxMusic
+# Contributing to MaxMusic
 
-Les essais sur un autre Mac, iPhone ou iPad sont bienvenus. Vous pouvez aussi proposer une correction de documentation ou une demande de fusion ciblée.
+Useful contributions include reproducing bugs, improving accessibility, translating the interface, and testing playback or SoundShare on different devices.
 
-## Premières contributions
-
-- Reproduire un problème d’import, de recherche, de reprise ou de découpe avec un fichier audio synthétique.
-- Vérifier un problème d’accessibilité avec VoiceOver ou au clavier et décrire la commande concernée.
-- Tester SoundShare entre deux appareils pris en charge. Indiquer le rôle de chacun, le transport utilisé et si l’écran était verrouillé.
-
-## Vérifier une modification
-
-Depuis la racine du dépôt, lancez les tests de la plateforme concernée.
+1. Check the issue tracker for related work. Open a focused issue for a new bug or a proposal that changes how the app works.
+2. Keep changes small and describe any user-visible behavior. When changing a translation, preserve interpolation markers, keyboard shortcuts, and accessibility labels.
+3. Run the tests for the platform you changed. Use synthetic media or material you have permission to redistribute. Leave credentials, device IDs, private library data, and signing files out of the repository and public reports.
+4. In your pull request, list the devices or simulators tested. For performance claims, include the workload, baseline, measurement method, and results.
 
 ```sh
 zsh macos/Scripts/test.sh
 zsh ios/Scripts/test.sh
 ```
 
-Pour compiler, suivez les guides [macOS](macos/README.md) et [iPhone et iPad](ios/README.md). Signalez les essais effectués sur appareil et les comportements couverts uniquement par les tests automatisés.
+For SoundShare, include the role of each device, the transport, and whether either screen was locked. Treat simulated transport and a physical-device test as separate results.
 
-Préférez un changement court. Joignez le résultat attendu, les commandes exécutées et les limites de vos vérifications. Pour un média de test, joignez un fichier synthétique ou une source dont la licence autorise le partage. Gardez les bibliothèques, les identifiants et les liens privés hors des tickets publics.
+See the [macOS](macos/README.md) and [iPhone and iPad](ios/README.md) build guides. Contributions to the project code are made under the [MIT License](LICENSE).

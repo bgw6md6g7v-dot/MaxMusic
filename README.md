@@ -1,24 +1,26 @@
 # MaxMusic
 
-MaxMusic est un lecteur audio natif pour Mac, iPhone et iPad. Recherchez des titres et des playlists, importez vos pistes et organisez votre écoute en ligne ou hors connexion.
+A free, open-source, ad-free music player for Mac, iPhone, and iPad. Build an offline library, make playlists, trim tracks without losing the originals, and listen together with SoundShare.
 
-## Plateformes
+[Download MaxMusic](https://github.com/bgw6md6g7v-dot/MaxMusic/releases) · [Installation guide](docs/install.md) · [Report a bug](https://github.com/bgw6md6g7v-dot/MaxMusic/issues/new?template=bug.md) · [Français](docs/fr/README.md) · [Español](docs/es/README.md)
 
-| Plateforme | Fonctions de cette version |
-| --- | --- |
-| Mac | Catalogue YouTube, playlists, file persistante, lecture hors ligne, découpe, widget et SoundShare. |
-| iPhone et iPad | Import, playlists, découpe avec conservation de l’original, écoute hors connexion et recherche dans les catalogues compatibles. SoundShare permet l’écoute entre appareils compatibles à proximité. |
+## Choose your build
 
-## Construire
+| Platform | Download | Requirements |
+| --- | --- | --- |
+| Mac | `.app.zip` or `.pkg` | Apple silicon, macOS 14 or later. The pre-release is not notarized. |
+| iPhone and iPad | One universal `.ipa` | iOS or iPadOS 17 or later. Sign the IPA for your device before installing. |
 
-Un Mac avec Xcode initialisé est requis. La compilation iOS utilise le SDK 26 ou ultérieur et cible iOS et iPadOS 17 ou ultérieur. Les instructions détaillées figurent dans les guides de chaque plateforme.
+## What you can do
 
-- [macOS](macos/README.md)
-- [iPhone et iPad](ios/README.md)
-- [Confidentialité et droits des pistes](docs/confidentialite.md)
+- Import audio files, organize playlists, and play your library offline.
+- Trim audio and restore the original later. Play shuffled or repeat a track or playlist.
+- Use the Mac mini-player or the device’s media controls. Browse and play side by side on iPad.
+- Join playback with SoundShare on nearby compatible devices. Local network and Bluetooth support depend on the devices and permissions.
+- Search online. Mac uses YouTube for public catalogue results and uses separately installed tools for online playback. iPhone and iPad use Audius, Openverse, and Wikimedia Commons. Available tracks and permitted actions depend on the source.
 
-Les paquets locaux servent aux essais. L’installation iOS sur un appareil exige une signature et un profil de provisionnement. Une signature de compilation locale ne vaut ni notarisation macOS ni validation App Store. La préversion macOS 0.6.77 utilise le catalogue public YouTube. Le code iPhone et iPad de ce dépôt utilise Openverse. MaxMusic est une application indépendante, sans aval ni certification d’Openverse. [Conditions d’Openverse](https://docs.openverse.org/terms_of_service.html)
+## Build and contribute
 
-## Vérification
+MaxMusic is written in Swift using native Apple frameworks. See the [Mac developer guide](macos/README.md) and the [iPhone and iPad developer guide](ios/README.md) for build instructions. [Contributions](CONTRIBUTING.md) are welcome, including accessibility reports, tests on different devices, translations, and documentation fixes.
 
-Signalez un problème avec la version de MaxMusic, le modèle, la version du système, le type de source et les étapes de reproduction. Pour SoundShare, précisez le rôle de chaque appareil et la liaison utilisée. Omettez les informations de compte, les liens privés et les bibliothèques personnelles.
+MaxMusic’s own code is available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) and [privacy and media rights](docs/privacy.md) for tools, catalogues, artwork, and audio.

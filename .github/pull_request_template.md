@@ -1,7 +1,9 @@
-## Changement
+## What changed
 
-<!-- Décrivez le problème, la correction et le lien vers le ticket s’il en existe un. -->
+## How it was verified
 
-## Vérifications
+- Platform, device or simulator, and OS
+- Commands and manual checks
+- Remaining limits or untested cases
 
-<!-- Indiquez les commandes lancées, les essais manuels et ce qui reste à vérifier. -->
+For UI changes, attach images with synthetic data. For performance changes, include the baseline and method.

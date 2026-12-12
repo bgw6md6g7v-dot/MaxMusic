@@ -1,49 +1,31 @@
-# MaxMusic pour macOS
+# MaxMusic for Mac
 
-## Utilisation
+## Listen and organize
 
-**Recherche** s’ouvre sur **Titres**. Le sélecteur sous le champ permet de passer aux **Playlists**. Les correspondances de la bibliothèque apparaissent pendant la frappe. La touche Retour interroge le catalogue dans l’onglet sélectionné. Les cartes des genres et des ambiances lancent directement la recherche correspondante. Échap annule une recherche en cours depuis le champ.
+Open **Search** to find titles. Switch to **Playlists** to search public playlists. Local matches update while you type. Press Return to search the online catalogue or choose a genre or mood card to search directly. Escape cancels a search while the search field has focus.
 
-La barre latérale donne accès à **Playlists**, **Morceaux**, **Artistes** et **Récents**. La page **Playlists** affiche les albums puis les playlists dans une même liste. Les commandes de tri et le champ de filtre s’appliquent aux playlists. Dans **Morceaux**, le bouton de filtre regroupe le tri et les favoris. Chaque titre offre les mêmes commandes de lecture et d’édition que dans les autres listes. **SoundShare** s’ouvre depuis la droite du lecteur. **Présentation → Basculer le mini-lecteur** réduit la fenêtre sans interrompre le titre. Les menus **Bibliothèque**, **Présentation** et **Lecture** regroupent les commandes clavier.
+The sidebar gives you **Playlists**, **Songs**, **Artists**, and **Recents**. Playlists and albums have separate sections on the same page. Use the filter, sort, and favorite controls to find local tracks. The player opens the queue, playback settings, and SoundShare. The **View** menu includes the mini-player. The **Library**, **View**, and **Playback** menus list their keyboard shortcuts.
 
-**Bibliothèque → Importer des fichiers audio…** (⌘O) copie les fichiers M4A, AAC et MP3 dans une playlist locale en conservant les originaux. La même action est accessible dans le menu Importer des playlists. Les titres importés peuvent être lus hors ligne, réordonnés dans la file et ajoutés aux favoris. Le format M3U8 de MaxMusic exporte les liens YouTube. Son export est indisponible pour les playlists qui contiennent des titres uniquement locaux.
+Choose **Library → Import Audio Files** (⌘O) to copy M4A, AAC, or MP3 music into the MaxMusic library. Your source files stay where they are. Eligible tracks can be downloaded, played offline, trimmed, or restored to their unedited version. MaxMusic’s M3U8 export is available for playlists made entirely of shareable YouTube links.
 
-Le lecteur macOS couvre la recherche, la file, les playlists et leurs pochettes, les titres hors ligne, l’édition audio, les commandes multimédias, le widget musical et SoundShare. La recherche interroge le catalogue public YouTube. Le moteur donne la priorité aux copies audio locales et détecte `yt-dlp`, `mpv` et `ffmpeg` dans les emplacements Homebrew lorsqu’une opération en dépend. Ces outils s’installent séparément avec `brew install yt-dlp mpv ffmpeg`.
+## Dependencies and storage
 
-## Installation et retour arrière
+- Local playback uses Apple’s audio frameworks. The optional Mac catalogue and playback path use public YouTube metadata and separately installed Homebrew tools. Install `yt-dlp`, `mpv`, and `ffmpeg` as needed.
+- Your library is stored in `~/Library/Application Support/MaxMusic/Musique`. For returning DashDocs users, MaxMusic imports the existing music library once and preserves the source. It keeps SoundShare pairing credentials in Keychain.
+- The recent playback cache holds up to six tracks, expires after 24 hours, and is bounded to 32 MiB after cleanup. Offline copies and edits use their own storage.
+- Add **MaxMusic** from the macOS widget gallery. To restore an older build, keep a copy of the previous app and back up your music library before replacing the bundle.
 
-Le paquet ARM64 vise `/Applications/MaxMusic.app`. Son identifiant est `fr.rafael.MaxMusic` et sa version provient de `VERSION`. Il requiert macOS 14 ou ultérieur. Les styles Liquid Glass requièrent macOS 26 ou ultérieur.
+## Build and test
 
-Au premier lancement, MaxMusic copie la bibliothèque DashDocs et vérifie que la copie a abouti avant de l’ouvrir. Il réserve `~/Library/Application Support/MaxMusic/Musique` pour ses propres écritures. Le cache temporaire et les aperçus de recherche utilisent un dossier MaxMusic distinct. Les préférences musicales, le profil et les amis sont repris une fois. Les secrets SoundShare restent dans le Trousseau. Si macOS affiche une demande du Trousseau pour la nouvelle application, vérifiez l’identité de l’application avant de lui accorder l’accès.
+Use an Apple silicon Mac with Xcode 26 or later. The ARM64 build runs on macOS 14 or later. Liquid Glass styling is available on macOS 26 or later.
 
-Ajoutez le widget **MaxMusic** depuis la galerie WidgetKit. Il utilise sa propre extension et son propre état de lecture. Les anciens widgets musicaux associés à DashDocs doivent être remplacés dans la galerie.
-
-Les données historiques demeurent sous `~/Library/Application Support/DashDocs/Musique`. Pour revenir à une ancienne installation, conservez la sauvegarde de l’ancien paquet DashDocs et les données de bibliothèque des deux applications. Les changements effectués après la séparation appartiennent à leur application respective.
-
-## Construire et vérifier
-
-Sur un Mac Apple Silicon avec Xcode 26 ou ultérieur :
+From the repository root:
 
 ```sh
-zsh Scripts/test.sh
-zsh Scripts/build-package.sh
+zsh macos/Scripts/test.sh
+zsh macos/Scripts/build-package.sh
 ```
 
-`dist/` contient le PKG et le ZIP du bundle. Les scripts construisent et vérifient les fichiers sans les installer. Le paquet de préversion porte une signature locale et n’est pas notarié.
+The build script verifies the ARM64 executable, embedded widget, bundle signature, and installer metadata. It writes the app archive and installer to `macos/dist/`. Set `MAXMUSIC_MAC_OUTPUT_DIR` to use another output directory. Set `MAXMUSIC_MAC_SIGN_IDENTITY` to a signing identity you control if you want to produce a signed build. The release previews use ad hoc signatures. See [installation and verification](../docs/install.md).
 
-Les tests couvrent la migration en dossier isolé, les pochettes, la persistance, la lecture locale, l’édition qui préserve l’original et les transports SoundShare sur des médias synthétiques. Le réseau local en boucle et le Bluetooth simulé permettent des tests répétables. Les autorisations système, les AirPods et la liaison physique avec un iPhone se vérifient sur les appareils.
-
-## Cache et lecture hors ligne
-
-Le cache de lecture récente garde jusqu’à six titres pendant 24 heures et occupe au plus 32 Mio après nettoyage. Les téléchargements hors ligne, les imports et leurs montages utilisent un stockage distinct. La recherche publique traite les métadonnées en mémoire sans enregistrer la page HTML dans un fichier temporaire.
-
-## Mesure de l’empreinte sur MacBook Air M2
-
-Le 10 décembre 2026, `footprint --noCategories -p PID` a relevé l’empreinte physique du processus du bundle privé sur trois lancements. Trois échantillons par phase. L’essai utilise un fichier AAC synthétique de 25 secondes, volume coupé, bibliothèque isolée, sans fenêtre, découverte SoundShare ni commandes multimédias système. Aucun auxiliaire de lecture n’est nécessaire dans ce scénario AVAudioPlayer.
-
-| Phase | Médiane | Pic |
-| --- | ---: | ---: |
-| Lecteur initialisé | 20 Mo | 21 Mo |
-| Lecture AAC locale | 22 Mo | 22 Mo |
-
-Ces chiffres isolent le coût de la lecture native. Ils ne mesurent ni la fenêtre visible, ni la recherche en ligne, ni le processus WidgetKit, ni un relais Bluetooth physique, ni un gain global par rapport à DashDocs.
+The test script uses synthetic tracks and isolated data to cover migration, artwork, offline storage, playback, editing, search fixtures, and SoundShare transports. On-device AirPods, network availability, and physical Bluetooth require separate checks.
