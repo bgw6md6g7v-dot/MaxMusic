@@ -27,30 +27,20 @@ enum MusicPlayerMetrics {
     static let sideInset: CGFloat = 22
 }
 
-struct MusicQueueButton: View {
-    let isOpen: Bool
-    let action: () -> Void
-
-    var body: some View {
-        playerIcon(String(localized: "Queue"), symbol: "list.bullet",
-                   selected: isOpen, action: action)
-            .accessibilityAddTraits(isOpen ? .isSelected : [])
-    }
-}
-
 struct MusicPlayerBar: View {
     @ObservedObject var music: MusicLibrary
     @ObservedObject var soundShare: MusicSharingCoordinator
     @Binding var showsSoundShare: Bool
     var expand: (() -> Void)? = nil
-    var playbackPanel: MusicPlaybackPanel? = nil
-    var togglePanel: ((MusicPlaybackPanel) -> Void)? = nil
+    var embedded = false
+    var minimize: (() -> Void)? = nil
     var editSoundShareProfile: (() -> Void)? = nil
 
     var body: some View {
         Group {
             if let expand {
-                miniControls(expand: expand)
+                if embedded { miniControls(expand: expand) }
+                else { miniControls(expand: expand).musicPlayerSurface() }
             } else {
                 floatingPlayer
             }
@@ -79,32 +69,31 @@ struct MusicPlayerBar: View {
                 metadata(maxWidth: 182)
                     .frame(maxWidth: .infinity, minHeight: 39)
                     .padding(.horizontal, 32)
-                playerIcon(String(localized: "Expand MaxMusic"), symbol: "arrow.up.left.and.arrow.down.right", action: expand)
+                playerIcon(String(localized: "Expand MaxMusic"), symbol: "arrow.up.left", action: expand)
             }
             if let track = music.playback.track, !preparing, !playsSharedStream {
                 MusicProgressControl(music: music, playing: playing, showsTimes: music.playerDisplay.showsTimes)
                     .id(track.id)
             }
             HStack(spacing: 0) {
-                HStack(spacing: MusicPlayerMetrics.groupSpacing) {
-                    transportButtons
-                    playbackOrder
-                }
-                Spacer(minLength: MusicPlayerMetrics.groupSpacing)
-                soundShareControl
+                playbackOrder.frame(maxWidth: .infinity, alignment: .leading)
+                transportButtons.fixedSize()
+                HStack(spacing: MusicPlayerMetrics.controlSpacing) {
+                    soundShareControl
+                    if !playsSharedStream { MusicVolumeControl(music: music) }
+                }.frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .padding(.horizontal, MusicPlayerMetrics.sideInset)
-        .padding(.vertical, 8)
-        .musicPlayerSurface()
+        .padding(.horizontal, embedded ? 4 : MusicPlayerMetrics.sideInset)
+        .padding(.vertical, embedded ? 2 : 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var mainTransport: some View {
         HStack(spacing: 12) {
             HStack(spacing: MusicPlayerMetrics.groupSpacing) {
-                transportButtons
                 playbackOrder
+                transportButtons
             }
             .fixedSize(horizontal: true, vertical: false)
 
@@ -113,8 +102,8 @@ struct MusicPlayerBar: View {
 
             HStack(spacing: MusicPlayerMetrics.controlSpacing) {
                 soundShareControl
-                if let togglePanel {
-                    MusicQueueButton(isOpen: playbackPanel == .queue) { togglePanel(.queue) }
+                if let minimize {
+                    playerIcon(String(localized: "Move to Menu Bar"), symbol: "arrow.down.right", action: minimize)
                 }
                 if !playsSharedStream { MusicVolumeControl(music: music) }
             }
@@ -152,13 +141,19 @@ struct MusicPlayerBar: View {
     private func metadata(maxWidth: CGFloat) -> some View {
         let title = playsSharedStream ? soundShare.title : music.playback.track?.title
         return VStack(spacing: 2) {
-            Text(title ?? String(localized: "Nothing Playing"))
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(title == nil ? .secondary : .primary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .help(preparing ? String(localized: "Preparing track…") : title ?? String(localized: "Nothing Playing"))
-                .accessibilityValue(preparing ? String(localized: "Preparing") : "")
+            if let title, !title.isEmpty {
+                Text(title)
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(preparing ? String(localized: "Preparing track…") : title)
+                    .accessibilityValue(preparing ? String(localized: "Preparing") : "")
+            } else {
+                MaxMusicMark().fill(style: FillStyle(eoFill: true))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 21, height: 21)
+                    .accessibilityLabel("MaxMusic")
+            }
             if music.playerDisplay.showsArtist, !playsSharedStream,
                let artist = music.playback.track?.artist, !artist.isEmpty {
                 Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -230,7 +225,6 @@ private struct MusicProgressControl: View {
     let showsTimes: Bool
     @State private var windowActive = NSApp.keyWindow != nil
     @State private var target: Double?
-    @FocusState private var seekingFocused: Bool
     @State private var pausedPosition: MusicPlaybackPosition?
 
     var body: some View {
@@ -298,17 +292,7 @@ private struct MusicProgressControl: View {
                 })
         }
         .frame(height: 18)
-        .focusable()
-        .focused($seekingFocused)
-        .onKeyPress(.leftArrow) { music.seek(to: elapsed - 5); return .handled }
-        .onKeyPress(.rightArrow) { music.seek(to: elapsed + 5); return .handled }
-        .overlay {
-            if seekingFocused {
-                RoundedRectangle(cornerRadius: 4).strokeBorder(MaxMusicPalette.accent, lineWidth: 1)
-                    .padding(-2)
-                    .allowsHitTesting(false)
-            }
-        }
+        .focusable(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Playback Position"))
         .accessibilityValue(String(localized: "\(clock(elapsed)) of \(clock(duration))"))

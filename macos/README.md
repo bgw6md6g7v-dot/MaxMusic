@@ -2,9 +2,9 @@
 
 ## Listen and organize
 
-Open **Search** to find titles. Switch to **Playlists** to search public playlists. Local matches update while you type. Press Return to search the online catalogue or choose a genre or mood card to search directly. Escape cancels a search while the search field has focus.
+Open **Search** to find titles. Press Return on a nonempty query to reveal **Tracks / Playlists** below the search field. Editing the query hides the switch again. Local matches update while you type. Press Return to search the online catalogue or choose a genre or mood card to search directly. Escape cancels a search while the search field has focus.
 
-The sidebar gives you **Playlists**, **Songs**, **Artists**, and **Recents**. Playlists and albums have separate sections on the same page. Use the filter, sort, and favorite controls to find local tracks. The player opens the queue, playback settings, and SoundShare. The **View** menu includes the mini-player. The **Library**, **View**, and **Playback** menus list their keyboard shortcuts.
+The sidebar gives you **Playlists**, **Songs**, **Artists**, and **Recents**. Playlists and albums have separate sections on the same page. Use the filter, sort, and favorite controls to find local tracks. Use the diagonal arrow in the player to move playback into the menu bar. Click the MaxMusic icon to show or dismiss the mini-player. Its search, playlist navigation, volume and playback controls use the same library as the main window. The expand arrow brings the main window back. The **Library**, **View**, and **Playback** menus list their keyboard shortcuts.
 
 Choose **Library → Import Audio Files** (⌘O) to copy M4A, AAC, or MP3 music into the MaxMusic library. Your source files stay where they are. Eligible tracks can be downloaded, played offline, trimmed, or restored to their unedited version. MaxMusic’s M3U8 export is available for playlists made entirely of shareable YouTube links.
 

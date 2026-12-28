@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct MusicPage: View {
+    let menuMode: MusicMenuMode
     @ObservedObject var music: MusicLibrary
     @ObservedObject var soundShare: MusicSharingCoordinator
     @ObservedObject private var collection: MusicCollection
@@ -15,6 +16,7 @@ struct MusicPage: View {
     @State private var localSearchTerm = ""
     @State private var searchScope = MusicSearchScope.tracks
     @State private var lastQuery = ""
+    @State private var confirmed = false
     @State private var playlistFilter = ""
     @State private var playlistOrder = PlaylistOrder.recent
     @State private var playlistTrackFilter = ""
@@ -40,17 +42,62 @@ struct MusicPage: View {
     @State private var showsSoundShare = false
     @State private var profileSheetHeight: CGFloat = 665
 
-    init(music: MusicLibrary, soundShare: MusicSharingCoordinator,
+    init(music: MusicLibrary, soundShare: MusicSharingCoordinator, menuMode: MusicMenuMode,
          resizeForMiniPlayer: ((Bool) -> Bool)? = nil,
          resizeForPlaybackPanel: ((MusicPlaybackPanel?) -> Void)? = nil) {
+        self.menuMode = menuMode
         self.music = music
         self.soundShare = soundShare
         self.resizeForMiniPlayer = resizeForMiniPlayer
         self.resizeForPlaybackPanel = resizeForPlaybackPanel
         collection = music.collection
+        var state = menuMode.navigation
+        if !menuMode.query.isEmpty || state.scope == .search {
+            state.scope = .search
+            state.query = menuMode.query
+            state.localSearchTerm = menuMode.query.trimmingCharacters(in: .whitespacesAndNewlines)
+            state.lastQuery = menuMode.submitted
+            state.searchScope = menuMode.scope
+        }
+        _scope = State(initialValue: state.scope)
+        _query = State(initialValue: state.query)
+        _localSearchTerm = State(initialValue: state.localSearchTerm)
+        _searchScope = State(initialValue: state.searchScope)
+        _lastQuery = State(initialValue: state.lastQuery)
+        _confirmed = State(initialValue: menuMode.confirmed && !state.query.isEmpty)
+        _playlistFilter = State(initialValue: state.playlistFilter)
+        _playlistOrder = State(initialValue: state.playlistOrder)
+        _playlistTrackFilter = State(initialValue: state.playlistTrackFilter)
+        _sortPlaylistTracks = State(initialValue: state.sortPlaylistTracks)
+        _selectedAlbumID = State(initialValue: state.selectedAlbumID)
+        _selectedPlaylistID = State(initialValue: state.selectedPlaylistID)
+        _playlistReturnScope = State(initialValue: state.playlistReturnScope)
+        _songsQuery = State(initialValue: state.songsQuery)
+        _onlyFavoriteSongs = State(initialValue: state.onlyFavoriteSongs)
+        _selectedArtist = State(initialValue: state.selectedArtist)
+        _playbackPanel = State(initialValue: state.playbackPanel)
     }
 
-    private enum Scope: String {
+    struct Navigation {
+        var scope = Scope.search
+        var query = ""
+        var localSearchTerm = ""
+        var searchScope = MusicSearchScope.tracks
+        var lastQuery = ""
+        var playlistFilter = ""
+        var playlistOrder = PlaylistOrder.recent
+        var playlistTrackFilter = ""
+        var sortPlaylistTracks = false
+        var selectedAlbumID: String?
+        var selectedPlaylistID: UUID?
+        var playlistReturnScope = Scope.playlists
+        var songsQuery = ""
+        var onlyFavoriteSongs = false
+        var selectedArtist: String?
+        var playbackPanel: MusicPlaybackPanel?
+    }
+
+    enum Scope: String {
         case search = "Recherche"
         case artists = "Artistes"
         case playlists = "Playlists"
@@ -81,7 +128,7 @@ struct MusicPage: View {
         }
     }
 
-    private enum PlaylistOrder: String, CaseIterable {
+    enum PlaylistOrder: String, CaseIterable {
         case recent = "Dernières créées", name = "Nom", count = "Nombre de titres"
         var title: String {
             switch self {
@@ -304,7 +351,31 @@ struct MusicPage: View {
 
     private var playerBar: some View {
         MusicPlayerBar(music: music, soundShare: soundShare, showsSoundShare: $showsSoundShare,
-                       playbackPanel: playbackPanel, togglePanel: togglePlaybackPanel,
+                       minimize: {
+                           menuMode.navigation = Navigation(
+                               scope: scope,
+                               query: query,
+                               localSearchTerm: localSearchTerm,
+                               searchScope: searchScope,
+                               lastQuery: lastQuery,
+                               playlistFilter: playlistFilter,
+                               playlistOrder: playlistOrder,
+                               playlistTrackFilter: playlistTrackFilter,
+                               sortPlaylistTracks: sortPlaylistTracks,
+                               selectedAlbumID: selectedAlbumID,
+                               selectedPlaylistID: selectedPlaylistID,
+                               playlistReturnScope: playlistReturnScope,
+                               songsQuery: songsQuery,
+                               onlyFavoriteSongs: onlyFavoriteSongs,
+                               selectedArtist: selectedArtist,
+                               playbackPanel: playbackPanel)
+                           menuMode.confirmed = scope == .search && confirmed
+                           menuMode.playlistID = nil
+                           menuMode.scope = scope == .search ? searchScope : .tracks
+                           menuMode.query = scope == .search ? query : ""
+                           menuMode.submitted = menuMode.query.isEmpty ? "" : lastQuery
+                           menuMode.enter()
+                       },
                        editSoundShareProfile: editSoundShareProfile)
     }
 
@@ -555,10 +626,12 @@ struct MusicPage: View {
                 Text(selectedArtist).font(.headline).accessibilityAddTraits(.isHeader)
                 tracks(items.filter { artistName(for: $0) == selectedArtist }, playlistID: nil, title: selectedArtist)
             } else {
-                let grouped = Dictionary(grouping: items, by: artistName)
-                MusicListRows(title: String(localized: "Artists")) {
-                    ForEach(grouped.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { name in
-                        let count = trackCount(grouped[name]?.count ?? 0)
+                let counts = items.reduce(into: [String: Int]()) { counts, track in
+                    counts[artistName(for: track), default: 0] += 1
+                }
+                MusicListRows(title: "Artistes") {
+                    ForEach(counts.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { name in
+                        let count = trackCount(counts[name, default: 0])
                         Button {
                             selectedArtist = name
                         } label: {
@@ -650,9 +723,10 @@ struct MusicPage: View {
     }
 
     private func songsList(_ items: [MusicTrack]) -> some View {
-        MusicSongsList(
+        let favorites = Set(collection.favorites.lazy.map(\.id))
+        return MusicSongsList(
             tracks: items,
-            favoriteIDs: Set(collection.favorites.map(\.id)),
+            favoriteIDs: favorites,
             offline: music.offline,
             query: songsQuery,
             onlyFavorites: onlyFavoriteSongs,
@@ -660,7 +734,7 @@ struct MusicPage: View {
             descending: songsSortDescending,
             visibleCount: $visibleSongCount
         ) { visible, labels in
-            tracks(visible, playlistID: nil, title: String(localized: "Songs"), detailLabels: labels)
+            tracks(visible, playlistID: nil, title: String(localized: "Songs"), detailLabels: labels, favoriteIDs: favorites)
         }
     }
 
@@ -726,25 +800,26 @@ struct MusicPage: View {
     private var searchHeader: some View {
         VStack(spacing: 9) {
             MusicSearchControls(
-                query: $query,
+                query: $query, scope: $searchScope, confirmed: $confirmed,
                 placeholder: searchScope == .tracks ? String(localized: "Search for a song or artist") : String(localized: "Search for a playlist"),
                 isSearching: music.isSearching, searchFocus: $searchFocused,
                 search: search, cancel: cancelSearch, clear: clearSearch
             )
             .frame(maxWidth: 570)
-            searchTabs
         }
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity)
         .onChange(of: searchScope) {
-            if !lastQuery.isEmpty, searchTerm == lastQuery {
+            if confirmed, !lastQuery.isEmpty, searchTerm == lastQuery {
                 search(lastQuery)
             } else {
                 resetSearch()
             }
         }
-        .onChange(of: searchTerm) {
+        .onChange(of: query) {
+            confirmed = false
             if searchTerm != lastQuery { resetSearch() }
+            if searchScope != .tracks { searchScope = .tracks }
         }
         .task(id: searchTerm) {
             let term = searchTerm
@@ -753,34 +828,6 @@ struct MusicPage: View {
             catch { return }
             localSearchTerm = term
         }
-    }
-
-    private var searchTabs: some View {
-        HStack(spacing: 2) {
-            ForEach(MusicSearchScope.allCases, id: \.self) { tab in
-                let selected = searchScope == tab
-                Button {
-                    if !selected { searchScope = tab }
-                } label: {
-                    Text(tab.title)
-                        .font(.callout.weight(selected ? .semibold : .regular))
-                        .foregroundStyle(selected ? .primary : .secondary)
-                        .frame(width: 82, height: 27)
-                        .background(selected ? MaxMusicPalette.panel : .clear, in: .capsule)
-                        .overlay {
-                            if selected { Capsule().strokeBorder(.primary.opacity(0.10)).allowsHitTesting(false) }
-                        }
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(MaxMusicPalette.rail, in: .capsule)
-        .overlay { Capsule().strokeBorder(.primary.opacity(0.09)).allowsHitTesting(false) }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(String(localized: "Result Type"))
     }
 
     @ViewBuilder private var searchResults: some View {
@@ -882,6 +929,8 @@ struct MusicPage: View {
     }
 
     private func searchCategory(_ name: String) {
+        confirmed = false
+        searchScope = .tracks
         query = name
         search(name)
     }
@@ -918,18 +967,15 @@ struct MusicPage: View {
                 .layoutPriority(1)
                 Spacer(minLength: 0)
                 if !playlist.tracks.isEmpty {
-                    Button(String(localized: "Play"), systemImage: "play.fill") { music.playCollection(playlist.tracks) }
-                        .musicActionStyle()
-                        .accessibilityLabel(String(localized: "Play Playlist"))
-                    Button(String(localized: "Import"), systemImage: "plus") {
+                    CatalogPlaylistActions {
+                        music.playCollection(playlist.tracks)
+                    } importPlaylist: {
                         if let id = music.importYouTubePlaylist(playlist) {
                             music.closeYouTubePlaylist()
                             transferMessage = String(localized: "Playlist Imported")
                             showPlaylist(id)
                         }
                     }
-                    .musicActionStyle(prominent: true)
-                    .accessibilityLabel(String(localized: "Import Playlist into Library"))
                 }
             }
             if music.isSearching && playlist.tracks.isEmpty {
@@ -1306,20 +1352,12 @@ struct MusicPage: View {
 
     private func tracks(_ items: [MusicTrack], playlistID: UUID?, title: String,
                         history: Bool = false, playInOrder: Bool = false,
-                        detailLabels: [String: String] = [:]) -> some View {
-        trackList(items, playlistID: playlistID, title: title, history: history, playInOrder: playInOrder,
-                  detailLabels: detailLabels)
-            .equatable()
-    }
-
-    private func trackList(_ items: [MusicTrack], playlistID: UUID?, title: String,
-                           history: Bool = false, playInOrder: Bool = false,
-                           detailLabels: [String: String] = [:]) -> MusicTrackList {
+                        detailLabels: [String: String] = [:], favoriteIDs: Set<String>? = nil) -> some View {
         MusicTrackList(
             tracks: items, playlistID: playlistID, title: title,
             detailLabels: detailLabels,
             activeTrackID: music.playback.track?.id,
-            favoriteIDs: Set(collection.favorites.map(\.id)), isHistory: history,
+            favoriteIDs: favoriteIDs ?? Set(collection.favorites.lazy.map(\.id)), isHistory: history,
             destinations: playlistID == nil ? music.playlists.map { .init(id: $0.id, name: $0.name) } : [],
             canChangeArtwork: !isImportingArtwork,
             play: { track, playlistID in
@@ -1344,6 +1382,7 @@ struct MusicPage: View {
             playNext: music.playNext, enqueue: music.addToQueue,
             favorite: collection.toggleFavorite, removeRecent: collection.removeFromHistory
         )
+        .equatable()
     }
 
     @ViewBuilder private func coverActions(_ target: MusicArtworkTarget, exists: Bool) -> some View {
@@ -1406,10 +1445,40 @@ struct MusicPage: View {
     }
 
     private func resetSearch() {
+        confirmed = false
         guard !lastQuery.isEmpty || music.isSearching else { return }
         if showsSearchError { music.clearError() }
         lastQuery = ""
         music.clearSearchResults()
+    }
+}
+
+private struct CatalogPlaylistActions: View {
+    let play: () -> Void
+    let importPlaylist: () -> Void
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        if #available(macOS 26, *), !reduceTransparency {
+            GlassEffectContainer(spacing: 0) {
+                buttons.buttonStyle(.glass)
+            }
+        } else {
+            buttons.buttonStyle(.bordered)
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 12) {
+            Button(String(localized: "Play Playlist"), systemImage: "play.fill", action: play)
+                .help(String(localized: "Play Playlist"))
+            Button(String(localized: "Import Playlist into Library"), systemImage: "plus", action: importPlaylist)
+                .help(String(localized: "Import Playlist into Library"))
+        }
+        .labelStyle(.iconOnly)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .fixedSize()
     }
 }
 
@@ -1445,8 +1514,44 @@ private struct MusicAudioEditorPlayback<Content: View>: View {
     }
 }
 
-private struct MusicSearchControls: View {
+private struct MusicSearchTabs: View {
+    @Binding var searchScope: MusicSearchScope
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(MusicSearchScope.allCases, id: \.self) { tab in
+                let selected = searchScope == tab
+                Button {
+                    if !selected { searchScope = tab }
+                } label: {
+                    Text(tab.title)
+                        .font(.callout.weight(selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? .primary : .secondary)
+                        .frame(width: 82, height: 27)
+                        .background(selected ? MaxMusicPalette.panel : .clear, in: .capsule)
+                        .overlay {
+                            if selected { Capsule().strokeBorder(.primary.opacity(0.10)).allowsHitTesting(false) }
+                        }
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(MaxMusicPalette.rail, in: .capsule)
+        .overlay { Capsule().strokeBorder(.primary.opacity(0.09)).allowsHitTesting(false) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "Result Type"))
+    }
+}
+
+struct MusicSearchControls: View {
     @Binding var query: String
+    @Binding var scope: MusicSearchScope
+    @Binding var confirmed: Bool
+    var compact = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let placeholder: String
     let isSearching: Bool
     let searchFocus: FocusState<Bool>.Binding
@@ -1455,6 +1560,17 @@ private struct MusicSearchControls: View {
     let clear: () -> Void
 
     var body: some View {
+        VStack(spacing: 9) {
+            field
+            if confirmed && !term.isEmpty {
+                MusicSearchTabs(searchScope: $scope)
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -5)))
+            }
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: confirmed)
+    }
+
+    private var field: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
@@ -1474,7 +1590,10 @@ private struct MusicSearchControls: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 38)
-        .background(MaxMusicPalette.rail, in: .capsule)
+        .background {
+            if compact { Capsule().fill(.clear).musicPlayerSurface() }
+            else { Capsule().fill(MaxMusicPalette.rail) }
+        }
         .overlay {
             Capsule().strokeBorder(searchFocus.wrappedValue ? Color(nsColor: .keyboardFocusIndicatorColor) :
                                    Color.primary.opacity(0.08), lineWidth: searchFocus.wrappedValue ? 2 : 1)
@@ -1486,8 +1605,9 @@ private struct MusicSearchControls: View {
 
     private func submit() {
         let term = self.term
-        guard !term.isEmpty, !isSearching else { return }
-        search(term)
+        guard !term.isEmpty else { return }
+        confirmed = true
+        if !isSearching { search(term) }
     }
 }
 
@@ -1582,12 +1702,12 @@ private struct MusicTrackList: View, Equatable {
             trackMenu(track)
         }
         .musicListRow(active: active)
-        .contextMenu { trackActions(track, selection: [track]) }
+        .contextMenu { trackActions(track) }
     }
 
     private func trackMenu(_ track: MusicTrack) -> some View {
         Menu {
-            trackActions(track, selection: [track])
+            trackActions(track)
         } label: {
             Label(String(localized: "Options for \(track.title)"), systemImage: "ellipsis")
                 .labelStyle(.iconOnly)
@@ -1599,52 +1719,50 @@ private struct MusicTrackList: View, Equatable {
         .help(String(localized: "Track Options"))
     }
 
-    @ViewBuilder func trackActions(_ track: MusicTrack, selection: [MusicTrack]) -> some View {
+    @ViewBuilder private func trackActions(_ track: MusicTrack) -> some View {
         Button(String(localized: "Play Next"), systemImage: "text.line.first.and.arrowtriangle.forward") {
-            selection.reversed().forEach(playNext)
+            playNext(track)
         }
-        Button(String(localized: "Add to Queue"), systemImage: "text.badge.plus") { selection.forEach(enqueue) }
-        if selection.count == 1 {
-            let liked = favoriteIDs.contains(track.id)
-            Button(liked ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"), systemImage: liked ? "heart.slash" : "heart") {
-                favorite(track)
+        Button(String(localized: "Add to Queue"), systemImage: "text.badge.plus") { enqueue(track) }
+        let liked = favoriteIDs.contains(track.id)
+        Button(liked ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"), systemImage: liked ? "heart.slash" : "heart") {
+            favorite(track)
+        }
+        if let link = MusicTrack.canonicalURL(for: track.id), let url = URL(string: link) {
+            ShareLink(item: url) {
+                Label(String(localized: "Share Link…"), systemImage: "square.and.arrow.up")
             }
-            if let link = MusicTrack.canonicalURL(for: track.id), let url = URL(string: link) {
-                ShareLink(item: url) {
-                    Label(String(localized: "Share Link…"), systemImage: "square.and.arrow.up")
-                }
-            }
-            Button(String(localized: "Save Audio File…"), systemImage: "square.and.arrow.down") { exportAudio(track) }
-            if isHistory {
-                Button(String(localized: "Remove from Recently Played"), systemImage: "minus.circle") { removeRecent(track.id) }
+        }
+        Button(String(localized: "Save Audio File…"), systemImage: "square.and.arrow.down") { exportAudio(track) }
+        if isHistory {
+            Button(String(localized: "Remove from Recently Played"), systemImage: "minus.circle") { removeRecent(track.id) }
+        }
+        Divider()
+        Button(String(localized: "Trim Audio…"), systemImage: "scissors") { editAudio(track) }
+        if let playlistID {
+            let target = MusicArtworkTarget.track(playlistID: playlistID, trackID: track.id)
+            Button(String(localized: "Rename Track…"), systemImage: "pencil") { rename(track, playlistID) }
+            Button(track.artworkID == nil ? String(localized: "Choose Artwork…") : String(localized: "Replace Artwork…"),
+                   systemImage: "photo") { chooseCover(target) }
+                .disabled(!canChangeArtwork)
+            if track.artworkID != nil {
+                Button(String(localized: "Remove Artwork"), systemImage: "photo.badge.minus") { removeCover(target) }
+                    .disabled(!canChangeArtwork)
             }
             Divider()
-            Button(String(localized: "Trim Audio…"), systemImage: "scissors") { editAudio(track) }
-            if let playlistID {
-                let target = MusicArtworkTarget.track(playlistID: playlistID, trackID: track.id)
-                Button(String(localized: "Rename Track…"), systemImage: "pencil") { rename(track, playlistID) }
-                Button(track.artworkID == nil ? String(localized: "Choose Artwork…") : String(localized: "Replace Artwork…"),
-                       systemImage: "photo") { chooseCover(target) }
-                    .disabled(!canChangeArtwork)
-                if track.artworkID != nil {
-                    Button(String(localized: "Remove Artwork"), systemImage: "photo.badge.minus") { removeCover(target) }
-                        .disabled(!canChangeArtwork)
+            Button(String(localized: "Remove from This Playlist"), systemImage: "minus.circle", role: .destructive) {
+                remove(track.id, playlistID)
+            }
+        } else {
+            if !destinations.isEmpty {
+                Section(String(localized: "Add to Playlist")) {
+                    ForEach(destinations) { target in
+                        Button(target.name) { add(track, target.id) }
+                    }
                 }
                 Divider()
-                Button(String(localized: "Remove from This Playlist"), systemImage: "minus.circle", role: .destructive) {
-                    remove(track.id, playlistID)
-                }
-            } else {
-                if !destinations.isEmpty {
-                    Section(String(localized: "Add to Playlist")) {
-                        ForEach(destinations) { target in
-                            Button(target.name) { add(track, target.id) }
-                        }
-                    }
-                    Divider()
-                }
-                Button(String(localized: "New Playlist…")) { createPlaylist(track) }
             }
+            Button(String(localized: "New Playlist…")) { createPlaylist(track) }
         }
     }
 }

@@ -97,6 +97,11 @@ actor MusicArtworkStore {
         return smallJPEG
     }
 
+    func releaseCache() {
+        images.removeAll()
+        recency.removeAll()
+    }
+
     func remove(_ ids: Set<UUID>) {
         for id in ids {
             try? FileManager.default.removeItem(at: fileURL(id))

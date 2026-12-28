@@ -17,8 +17,8 @@ done
     Tests/BluetoothTunnelTests.swift -o "$build/BluetoothTunnel"
 "$build/BluetoothTunnel"
 
-music_sources=(Sources/Music{Artwork,Library,Offline,Collection,PlaylistTransfer,AudioEditor,AudioPreview,AudioWaveform,YouTubePage,YouTubeSearch}.swift)
-for test in Artwork Offline Playback PlaylistTransfer AudioEditor AudioPreview AudioWaveform YouTubeSearch; do
+music_sources=(Sources/Music{Artwork,Library,ProgressiveAudio,Offline,Collection,PlaylistTransfer,AudioEditor,AudioPreview,AudioWaveform,YouTubePage,YouTubeSearch}.swift)
+for test in Artwork Offline Playback ProgressiveAudio PlaylistTransfer AudioEditor AudioPreview AudioWaveform YouTubeSearch; do
     "${compiler[@]}" "${music_sources[@]}" "Tests/${test}Tests.swift" -o "$build/$test"
     "$build/$test"
 done

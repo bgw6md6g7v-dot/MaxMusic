@@ -12,10 +12,37 @@ enum MaxMusicCommand {
 }
 
 @main
-struct MaxMusicApp: App {
-    @NSApplicationDelegateAdaptor(MaxMusicDelegate.self) private var delegate
+enum MaxMusicApp {
+    @MainActor
+    static func main() {
+        if #available(macOS 15, *) {
+            PlayerApp.main()
+        } else {
+            SonomaPlayerApp.main()
+        }
+    }
 
-    var body: some Scene {
+    // AppKit creates the player asynchronously. The sole SwiftUI scene must
+    // never substitute for it, even if Settings was visible on the last quit.
+    @available(macOS 15, *)
+    private struct PlayerApp: App {
+        @NSApplicationDelegateAdaptor(MaxMusicDelegate.self) private var delegate
+
+        var body: some Scene {
+            settings(for: delegate)
+                .defaultLaunchBehavior(.suppressed)
+                .restorationBehavior(.disabled)
+        }
+    }
+
+    private struct SonomaPlayerApp: App {
+        @NSApplicationDelegateAdaptor(MaxMusicDelegate.self) private var delegate
+
+        var body: some Scene { settings(for: delegate) }
+    }
+
+    @MainActor
+    private static func settings(for delegate: MaxMusicDelegate) -> some Scene {
         Settings { MaxMusicSettingsScene(delegate: delegate) }
             .commands {
                 CommandGroup(replacing: .newItem) {}
@@ -45,7 +72,9 @@ struct MaxMusicApp: App {
 final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var music: MusicLibrary?
     private var soundShare: MusicSharingCoordinator?
+    private let menuMode = MusicMenuMode()
     private var window: NSWindow?
+    private var compactReturnFrame: NSRect?
     private var fullWindowFrame: NSRect?
     private var playbackPanelExpansion: CGFloat = 0
     private let windowFrameName = NSWindow.FrameAutosaveName("MaxMusic.player")
@@ -62,10 +91,8 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
             NSApp.terminate(nil)
             return
         }
-        let verificationArguments = arguments.count == 3
-            || (arguments.count == 5 && arguments[3] == "-AppleLanguages")
-        if verificationArguments, ["--check-player", "--verify-macos"].contains(arguments[1]) {
-            runFixture(at: URL(fileURLWithPath: arguments[2], isDirectory: true), visible: arguments[1] == "--verify-macos")
+        if arguments.count == 3, ["--check-player", "--verify-macos", "--verify-menu", "--verify-compact", "--verify-search"].contains(arguments[1]) {
+            runFixture(at: URL(fileURLWithPath: arguments[2], isDirectory: true), visible: arguments[1] != "--check-player")
             return
         }
         installMenus()
@@ -152,6 +179,45 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
             let sharing = MusicSharingCoordinator(nearby: MusicNearby(preferences: preferences))
             showPlayerWindow(music: music, soundShare: sharing, restoresFrame: false, preferences: preferences)
             NSApp.activate(ignoringOtherApps: true)
+            if ProcessInfo.processInfo.arguments[1] == "--verify-search" {
+                Task { @MainActor in
+                    music.setVolume(0)
+                    music.play(track)
+                    menuMode.enter()
+                    try? await Task.sleep(for: .seconds(1))
+                    print("READY input")
+                    fflush(stdout)
+                    try? await Task.sleep(for: .seconds(18))
+                    music.stop()
+                    NSApp.terminate(nil)
+                }
+            } else if ProcessInfo.processInfo.arguments[1] == "--verify-compact" {
+                Task { @MainActor in
+                    music.play(track)
+                    try? await Task.sleep(for: .seconds(3))
+                    print("Anchor", menuMode.anchorReport)
+                    guard menuMode.isAnchored, window == nil, music.playback == .playing(track) else { Darwin.exit(75) }
+                    print("READY popover")
+                    fflush(stdout)
+                    try? await Task.sleep(for: .seconds(2))
+                    menuMode.toggle()
+                    try? await Task.sleep(for: .seconds(2))
+                    guard !menuMode.panelVisible, window == nil, music.playback == .playing(track) else { Darwin.exit(76) }
+                    print("READY hidden")
+                    fflush(stdout)
+                    try? await Task.sleep(for: .seconds(2))
+                    menuMode.toggle()
+                    try? await Task.sleep(for: .milliseconds(500))
+                    menuMode.expand()
+                    try? await Task.sleep(for: .seconds(1))
+                    print("Front", NSApp.isActive, window?.isKeyWindow == true)
+                    guard window?.isVisible == true, window?.isKeyWindow == true, NSApp.isActive, !menuMode.compact, music.playback == .playing(track) else { Darwin.exit(77) }
+                    music.stop()
+                    NSApp.terminate(nil)
+                }
+            } else if ProcessInfo.processInfo.arguments[1] == "--verify-menu" {
+                verifyMenu(music, track)
+            }
             return
         }
         Task { @MainActor in
@@ -173,13 +239,17 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
         }
     }
 
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         showPlayer()
-        return true
+        return false
     }
 
     func showPlayer() {
+        menuMode.restore()
         if let window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
             return
         }
@@ -235,33 +305,86 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
         configureSharing(music, soundShare)
         showPlayerWindow(music: music, soundShare: soundShare, restoresFrame: true)
         soundShare.nearby.resumeVisibility()
+        if !didHandleLaunch {
+            didHandleLaunch = true
+            restorePlaylist(in: music, arguments: ProcessInfo.processInfo.arguments)
+        }
+    }
+
+    private var didHandleLaunch = false
+
+    // A deliberate one-shot launch option. Normal launches never start audio.
+    private func restorePlaylist(in music: MusicLibrary, arguments: [String]) {
+        guard arguments.count == 6, arguments[1] == "--resume-playlist",
+              let id = UUID(uuidString: arguments[2]),
+              let list = music.playlists.first(where: { $0.id == id }),
+              list.tracks.contains(where: { $0.id == arguments[3] }),
+              let seconds = Double(arguments[4]), seconds.isFinite, seconds >= 0,
+              ["play", "pause"].contains(arguments[5]) else { return }
+        music.playPlaylist(id: id, startAt: arguments[3])
+        if case .playing = music.playback {
+            if arguments[5] == "pause" { music.togglePause() }
+            if seconds > 0, music.position().canSeek { music.seek(to: seconds) }
+        } else if arguments[5] == "pause" {
+            // Don't unexpectedly start audio if the saved file is no longer available.
+            music.stop()
+        }
     }
 
     private var usesWindowAutosave: Bool { verificationSuite == nil }
 
     private func showPlayerWindow(music: MusicLibrary, soundShare: MusicSharingCoordinator,
                                   restoresFrame: Bool, preferences: UserDefaults = .standard) {
-        let frame = restoresFrame ? NSRect(x: 0, y: 0, width: 800, height: 565) :
-            NSRect(x: 866, y: 410, width: 1197, height: 861)
-        let playerWindow = NSWindow(contentRect: frame,
-                                   styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
-                                   backing: .buffered, defer: false)
-        playerWindow.title = restoresFrame ? "MaxMusic" : String(localized: "MaxMusic — Verification")
-        playerWindow.titleVisibility = .hidden
-        playerWindow.titlebarAppearsTransparent = true
-        playerWindow.isReleasedWhenClosed = false
-        playerWindow.contentMinSize = NSSize(width: 520, height: 400)
-        let host = NSHostingController(rootView: MusicPage(
-            music: music, soundShare: soundShare,
-            resizeForMiniPlayer: { [weak self] in self?.setMiniPlayer($0) ?? false },
-            resizeForPlaybackPanel: { [weak self] in self?.resizeForPlaybackPanel($0) }
-        ).defaultAppStorage(preferences))
-        host.sizingOptions = []
-        playerWindow.contentViewController = host
-        if !restoresFrame || !playerWindow.setFrameUsingName(windowFrameName) { playerWindow.center() }
-        if restoresFrame { playerWindow.setFrameAutosaveName(windowFrameName) }
-        window = playerWindow
-        playerWindow.makeKeyAndOrderFront(nil)
+        menuMode.music = music
+        menuMode.sharing = soundShare
+        menuMode.unmount = { [weak self] in
+            guard let self, let window = self.window else { return }
+            window.orderOut(nil)
+            window.contentViewController = nil
+            window.contentView = nil
+            // A full-screen window owns a Space. Keep its shell until the user returns.
+            guard !window.styleMask.contains(.fullScreen) else { return }
+            self.compactReturnFrame = window.frame
+            window.setFrameAutosaveName("")
+            window.close()
+            self.window = nil
+        }
+        menuMode.mount = { [weak self, weak music, weak soundShare] in
+            guard let self, let music, let soundShare else { return }
+            let existing = self.window
+            let saved = existing?.frame ?? self.compactReturnFrame
+            let playerWindow = existing ?? NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 520, height: 400),
+                styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                backing: .buffered, defer: true)
+            playerWindow.title = restoresFrame ? "MaxMusic" : "MaxMusic — Vérification"
+            playerWindow.titleVisibility = .hidden
+            playerWindow.titlebarAppearsTransparent = true
+            playerWindow.isReleasedWhenClosed = false
+            playerWindow.contentMinSize = NSSize(width: 520, height: 400)
+            let host = NSHostingController(rootView: MusicPage(
+                music: music, soundShare: soundShare, menuMode: self.menuMode,
+                resizeForMiniPlayer: { [weak self] in self?.setMiniPlayer($0) ?? false },
+                resizeForPlaybackPanel: { [weak self] in self?.resizeForPlaybackPanel($0) }
+            ).defaultAppStorage(preferences))
+            host.sizingOptions = []
+            playerWindow.contentViewController = host
+            if let saved {
+                playerWindow.setFrame(saved, display: false)
+            } else if !restoresFrame || !playerWindow.setFrameUsingName(self.windowFrameName) {
+                playerWindow.center()
+            }
+            if restoresFrame && existing == nil && self.playbackPanelExpansion == 0 {
+                playerWindow.setFrameAutosaveName(self.windowFrameName)
+            }
+            self.compactReturnFrame = nil
+            self.window = playerWindow
+            self.menuMode.window = playerWindow
+            playerWindow.makeKeyAndOrderFront(nil)
+        }
+        let startCompact = restoresFrame ? preferences.bool(forKey: "MaxMusic.StartCompact")
+            : ProcessInfo.processInfo.arguments[1] == "--verify-compact"
+        if startCompact { menuMode.enter() } else { menuMode.mount?() }
     }
 
     private func resizeForPlaybackPanel(_ panel: MusicPlaybackPanel?) {
@@ -314,6 +437,9 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
                              observeGuestOutput: { [weak music] unavailable in
                                  music?.monitorSharedGuestOutput(onLoss: unavailable) ?? {}
                              })
+        music.permitsProgressive = { [weak soundShare] in
+            soundShare?.hasSession != true
+        }
         music.requestSharedPlayback = { [weak soundShare] playing, allowSafetyRelease in
             soundShare?.requestPlaying(playing, allowSafetyRelease: allowSafetyRelease) ?? false
         }
@@ -336,9 +462,9 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
             .removeDuplicates()
             .sink { [weak self] required in self?.idleSleep.setRequired(required) }
             .store(in: &subscriptions)
-        music.$playback.removeDuplicates().receive(on: RunLoop.main)
+        music.$playback.receive(on: RunLoop.main)
             .sink { [weak music, weak soundShare] playback in
-                guard let music, let soundShare, music.playback == playback else { return }
+                guard let music, let soundShare, !music.isProgressive, music.playback == playback else { return }
                 let isPlaying: Bool
                 if case .playing = playback { isPlaying = true } else { isPlaying = false }
                 let selection = isPlaying || soundShare.hasSession ? music.soundShareSelection() : nil
@@ -370,7 +496,10 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
     private func publishWidget(_ snapshot: MusicWidgetSnapshot) {
         guard snapshot != lastWidgetSnapshot else { return }
         if snapshot.phase == .idle, lastWidgetSnapshot == nil,
-           MusicWidgetSnapshotStore().read()?.phase ?? .idle == .idle { return }
+           MusicWidgetSnapshotStore().read()?.phase ?? .idle == .idle {
+            lastWidgetSnapshot = snapshot
+            return
+        }
         guard (try? MusicWidgetSnapshotStore().write(snapshot)) != nil else { return }
         lastWidgetSnapshot = snapshot
         WidgetCenter.shared.reloadTimelines(ofKind: MusicWidgetSnapshotStore.kind)
@@ -396,6 +525,9 @@ final class MaxMusicDelegate: NSObject, NSApplicationDelegate, ObservableObject 
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if verificationSuite == nil, music != nil {
+            UserDefaults.standard.set(menuMode.compact, forKey: "MaxMusic.StartCompact")
+        }
         subscriptions.removeAll()
         idleSleep.setRequired(false)
         soundShare?.leave()
@@ -421,6 +553,48 @@ private struct MaxMusicSettingsScene: View {
         } else {
             ProgressView(String(localized: "Loading library…"))
                 .frame(width: 650, height: 408)
+        }
+    }
+}
+
+extension MaxMusicDelegate {
+    // Exercised only on the private, muted --verify-menu fixture.
+    private func verifyMenu(_ library: MusicLibrary, _ track: MusicTrack) {
+        Task { @MainActor in
+            @MainActor func checkpoint(_ name: String) async {
+                try? await Task.sleep(for: .seconds(2))
+                print("UI", name, "active", NSApp.isActive, "panel", menuMode.panelVisible, "compact", menuMode.compact, "window", window?.isVisible == true, "playing", library.playback == .playing(track))
+                print("READY " + name)
+                fflush(stdout)
+                try? await Task.sleep(for: .seconds(2))
+            }
+            guard library.compactMatches("signal", limit: 30).first?.id == track.id,
+                  library.compactMatches("Piste", limit: 30).count == 30,
+                  library.compactMatches("", limit: 30).isEmpty,
+                  NSImage(systemSymbolName: "arrow.down.right", accessibilityDescription: nil) != nil
+            else { Darwin.exit(70) }
+            await checkpoint("window")
+            library.play(track)
+            await checkpoint("playing")
+            menuMode.query = "Signal"
+            menuMode.enter()
+            await checkpoint("popover")
+            print("Anchor", menuMode.anchorReport)
+            guard menuMode.isAnchored, menuMode.panelVisible, window == nil, library.playback == .playing(track)
+                else { Darwin.exit(71) }
+            menuMode.toggle()
+            await checkpoint("hidden")
+            guard !menuMode.panelVisible, menuMode.compact, library.playback == .playing(track)
+                else { Darwin.exit(72) }
+            menuMode.toggle()
+            try? await Task.sleep(for: .milliseconds(350))
+            guard menuMode.panelVisible else { Darwin.exit(73) }
+            menuMode.expand()
+            await checkpoint("restored")
+            guard !menuMode.compact, window?.contentViewController != nil, window?.isVisible == true, library.playback == .playing(track)
+                else { Darwin.exit(74) }
+            library.stop()
+            NSApp.terminate(nil)
         }
     }
 }

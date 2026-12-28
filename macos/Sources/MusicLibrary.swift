@@ -362,6 +362,7 @@ final class MusicLibrary: ObservableObject {
     private let playlistPreviewCache: MusicYouTubePlaylistCache
     private(set) lazy var collection = MusicCollection(file: playlistFile.deletingLastPathComponent()
         .appendingPathComponent("Collection.json"))
+    private var loadedArtwork = false
     private lazy var artworkStore = MusicArtworkStore(directory: playlistFile.deletingLastPathComponent()
         .appendingPathComponent("Pochettes", isDirectory: true))
     private var artworkRequests: [MusicArtworkTarget: UUID] = [:]
@@ -374,6 +375,9 @@ final class MusicLibrary: ObservableObject {
     private var searchJob: SearchJob?
     private var wantedPlayback: PlaybackRequest?
     private var playbackJob: PlaybackJob?
+    private var progressive: MusicProgressiveAudio?
+    var isProgressive: Bool { progressive?.started == true }
+    var permitsProgressive: (() -> Bool)?
     private var activeSharedPlayback: UUID?
     private var sharedOutput: MusicAudioOutput?
     private var sharedGuestPlaying: Bool?
@@ -451,6 +455,12 @@ final class MusicLibrary: ObservableObject {
 
     func clearError() { error = nil }
 
+    func releasePresentationCaches() {
+        cachedLibraryTracks = nil
+        guard loadedArtwork else { return }
+        Task { [artworkStore] in await artworkStore.releaseCache() }
+    }
+
     func clearSearchResults() {
         cancelSearch()
         if !results.isEmpty { results = [] }
@@ -463,6 +473,8 @@ final class MusicLibrary: ObservableObject {
         clearSearchResults()
         error = nil
         guard !text.isEmpty else { return }
+        // Keep the isolated UI fixture local, even on Return or a scope change.
+        if !managesSystemMedia && CommandLine.arguments.dropFirst().first == "--verify-search" { return }
         let bareLink = MusicTools.formsOfYouTubeHost.contains { text.lowercased().hasPrefix($0 + "/") }
         if text.contains("://") || bareLink {
             let link = bareLink ? "https://" + text : text
@@ -533,7 +545,7 @@ final class MusicLibrary: ObservableObject {
 
     func playCollection(_ tracks: [MusicTrack], startAt trackID: String? = nil) {
         guard !tracks.isEmpty else { return }
-        let bounded = Array(tracks.prefix(Self.maxQueueTracks))
+        let bounded = tracks.count <= Self.maxQueueTracks ? tracks : Array(tracks.prefix(Self.maxQueueTracks))
         let start = trackID.flatMap { id in bounded.firstIndex { $0.id == id } }
             ?? (shuffleEnabled ? bounded.indices.randomElement() ?? 0 : 0)
         autoplaySuspended = false
@@ -732,12 +744,21 @@ final class MusicLibrary: ObservableObject {
     }
 
     private func setPlaybackPaused(_ paused: Bool) {
-        guard let job = playbackJob, !job.isPreparing,
+        guard let job = playbackJob, (!job.isPreparing || isProgressive),
               job.id == wantedPlayback?.id, pauseRequest == nil else { return }
         let track: MusicTrack
         switch (playback, paused) {
         case (.playing(let item), true), (.paused(let item), false): track = item
         default: return
+        }
+        if let progressive, job.isPreparing {
+            if progressive.setPaused(paused) {
+                automaticPauseFailure = nil
+                playback = paused ? .paused(track) : .playing(track)
+            } else {
+                pauseCommandFailed("La reprise de la lecture n’a pas abouti.")
+            }
+            return
         }
         if case .native(let player) = job.source {
             if player.setPaused(paused) {
@@ -1042,7 +1063,8 @@ final class MusicLibrary: ObservableObject {
             } ?? absolute
             return .init(elapsed: elapsed, duration: duration, canSeek: duration != nil)
         case .preparing:
-            return .unavailable
+            guard let progressive, progressive.started else { return .unavailable }
+            return .init(elapsed: progressive.elapsed, duration: playback.track?.duration, canSeek: false)
         }
     }
 
@@ -1115,6 +1137,7 @@ final class MusicLibrary: ObservableObject {
     private func applyVolume() {
         guard let job = playbackJob, job.id == wantedPlayback?.id else { return }
         let target = outputVolume
+        if let progressive { progressive.setVolume(target); return }
         if case .native(let player) = job.source {
             player.setVolume(target)
             return
@@ -1343,6 +1366,7 @@ final class MusicLibrary: ObservableObject {
 
     func artworkImage(for id: UUID?, minimumSidePixels: Int) async -> CGImage? {
         guard let id else { return nil }
+        loadedArtwork = true
         return await artworkStore.image(for: id, minimumSidePixels: minimumSidePixels)
     }
 
@@ -1499,6 +1523,8 @@ final class MusicLibrary: ObservableObject {
         switch job.source {
         case .preparing(let process, let deadline):
             deadline.cancel()
+            progressive?.stop()
+            progressive = nil
             process.stopMusicChild()
         case .external(let process):
             process.stopMusicChild()
@@ -1685,18 +1711,34 @@ final class MusicLibrary: ObservableObject {
 
     private func downloadOnline(_ request: PlaybackRequest, url: String, folder: URL, file: URL,
                                 preferDirect: Bool, expiresAt: DispatchTime) throws {
-        let process = try MusicTools.downloadAudio(url: url, to: file, maxBytes: MusicRecentAudio.maxBytes,
-                                                   forPlayback: true, preferDirect: preferDirect) { [weak self] output in
-            guard let self else { MusicTools.discard(folder); return }
-            self.downloadFinished(request, url: url, folder: folder, file: file, output: output,
-                                  preferDirect: preferDirect, expiresAt: expiresAt)
-        }
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.playbackJob?.id == request.id, self.wantedPlayback?.id == request.id else { return }
             self.failPlayback(String(localized: "Audio loading timed out."))
         }
-        playbackJob = PlaybackJob(id: request.id, folder: folder, source: .preparing(process, deadline))
+        let process = try MusicTools.downloadAudio(url: url, to: file, maxBytes: MusicRecentAudio.maxBytes,
+            forPlayback: true, preferDirect: preferDirect, progress: { [weak self] bytes in
+                self?.receivedAudio(request, file: file, bytes: bytes)
+            }) { [weak self] output in
+                guard let self else { MusicTools.discard(folder); return }
+                self.downloadFinished(request, url: url, folder: folder, file: file, output: output,
+                                      preferDirect: preferDirect, expiresAt: expiresAt)
+            }
+        playbackJob = PlaybackJob(id: request.id, folder: folder,
+                                  source: .preparing(process, deadline))
         DispatchQueue.main.asyncAfter(deadline: expiresAt, execute: deadline)
+    }
+
+    private func receivedAudio(_ request: PlaybackRequest, file: URL, bytes: Int) {
+        guard !closed, playbackJob?.id == request.id, wantedPlayback?.id == request.id,
+              playbackJob?.isPreparing == true, progressive != nil || permitsProgressive?() != false else { return }
+        if progressive == nil { progressive = MusicProgressiveAudio(file: file) }
+        guard let progressive else { return }
+        let wasStarted = progressive.started
+        progressive.received(bytes, volume: outputVolume)
+        if !wasStarted && progressive.started {
+            playback = .playing(request.track)
+            collection.recordPlayed(request.track)
+        }
     }
 
     private func downloadFinished(_ request: PlaybackRequest, url: String, folder: URL, file: URL,
@@ -1711,7 +1753,8 @@ final class MusicLibrary: ObservableObject {
         }
         let downloaded = output.ok && output.bytes > 0
         let isAAC = downloaded && MusicTools.isMPEG4(file)
-        if preferDirect && !isAAC && !output.limitExceeded {
+        if preferDirect && !isAAC && !output.limitExceeded && !isProgressive {
+            progressive = nil
             MusicTools.discard(file)
             do {
                 try downloadOnline(request, url: url, folder: folder, file: file, preferDirect: false,
@@ -1723,7 +1766,9 @@ final class MusicLibrary: ObservableObject {
             }
             return
         }
-        guard downloaded else {
+        guard downloaded, isAAC || !isProgressive else {
+            progressive?.stop()
+            progressive = nil
             MusicTools.discard(folder)
             failPlayback(output.limitExceeded ? String(localized: "The audio exceeds the 64 MiB limit.") :
                          String(localized: "The public audio for this track is unavailable or exceeds the size limit."))
@@ -1732,6 +1777,7 @@ final class MusicLibrary: ObservableObject {
         if isAAC {
             startNativePlayer(request, folder: folder, file: file, origin: .downloaded)
         } else {
+            progressive = nil
             startExternalPlayer(request, folder: folder, file: file)
         }
     }
@@ -1739,11 +1785,21 @@ final class MusicLibrary: ObservableObject {
     private func startNativePlayer(
         _ request: PlaybackRequest, folder: URL?, file: URL, origin: AudioOrigin = .offline
     ) {
+        let continuing = isProgressive
+        let paused = progressive?.paused == true
+        let position = progressive?.elapsed ?? 0
+        // Release the partial decoder before binding the final sample table.
+        progressive?.stop()
+        progressive = nil
         if let player = try? NativeMusicPlayer(file: file, completion: { [weak self] ok in
             guard let self, self.playbackJob?.id == request.id,
                   self.wantedPlayback?.id == request.id else { return }
             if !ok {
                 if origin != .offline { self.recentAudio.remove(request.track.id) }
+                if case .paused = self.playback {
+                    self.failPlayback("La lecture de ce titre a été interrompue.")
+                    return
+                }
                 self.playbackJob = nil
                 self.startExternalPlayer(request, folder: folder, file: file)
             } else {
@@ -1761,14 +1817,23 @@ final class MusicLibrary: ObservableObject {
         }) {
             player.setLooping(loopsCurrentFile)
             player.setVolume(outputVolume)
-            if player.start() {
+            if continuing && position > 0 {
+                player.seek(to: min(position, max(0, (player.position.duration ?? 0) - 0.01)))
+            }
+            if paused ? player.setPaused(true) : player.start() {
                 playbackJob = PlaybackJob(id: request.id, folder: folder, source: .native(player))
-                playback = .playing(request.track)
+                playback = paused ? .paused(request.track) : .playing(request.track)
                 if origin == .downloaded { recentAudio.retain(file, for: request.track.id) }
-                collection.recordPlayed(request.track)
+                if !continuing { collection.recordPlayed(request.track) }
+                else { playbackPositionChanged.send() }
                 runPendingWork()
                 return
             }
+        }
+        if continuing {
+            if let folder { MusicTools.discard(folder) }
+            failPlayback("La lecture progressive n’a pas pu continuer.")
+            return
         }
         if origin == .recent {
             recentAudio.remove(request.track.id)
@@ -1904,8 +1969,18 @@ final class NativeMusicPlayer: NSObject, AVAudioPlayerDelegate {
     private var paused = false
     var retainsTrackAtEnd = false
 
-    init(file: URL, completion: @escaping (Bool) -> Void) throws {
-        let candidate = try AVAudioPlayer(contentsOf: file)
+    init(file: URL, completePrefix: Int? = nil, completion: @escaping (Bool) -> Void) throws {
+        let candidate: AVAudioPlayer
+        if let n = completePrefix {
+            // A partial next media box can make the file decoder reject an otherwise valid fragment.
+            guard (1...262144).contains(n) else { throw CocoaError(.fileReadUnknown) }
+            let input = try FileHandle(forReadingFrom: file)
+            defer { try? input.close() }
+            guard let data = try input.read(upToCount: n), data.count == n else { throw CocoaError(.fileReadUnknown) }
+            candidate = try AVAudioPlayer(data: data)
+        } else {
+            candidate = try AVAudioPlayer(contentsOf: file)
+        }
         guard candidate.duration.isFinite, candidate.duration > 0 else {
             throw CocoaError(.fileReadUnknown)
         }
@@ -2166,6 +2241,7 @@ enum MusicTools {
 
     static func startExtractor(
         _ arguments: [String], to file: URL? = nil, maxBytes: Int,
+        progress: (@MainActor @Sendable (Int) -> Void)? = nil,
         completion: @escaping @MainActor (ExtractorOutput) -> Void
     ) throws -> Process {
         let process = try child("yt-dlp", arguments: arguments)
@@ -2182,23 +2258,41 @@ enum MusicTools {
         try? output.fileHandleForWriting.close()
         DispatchQueue.global(qos: .userInitiated).async {
             var result = ExtractorOutput()
+            var nextSignal = 4 * 1024
             let reader = output.fileHandleForReading
             do {
-                while true {
-                    // Bound temporary Foundation data while streaming long tracks to disk.
-                    let hasMore = try autoreleasepool {
-                        guard let chunk = try reader.read(upToCount: 64 * 1024), !chunk.isEmpty else { return false }
-                        if result.bytes + chunk.count > maxBytes {
+                // Reuse a single bounded buffer for the entire transfer. The
+                // decoder only sees the file and never receives audio over GCD.
+                try withUnsafeTemporaryAllocation(of: UInt8.self, capacity: 32 * 1024) { buffer in
+                    guard let base = buffer.baseAddress else { throw CocoaError(.fileReadUnknown) }
+                    while true {
+                        let count = Darwin.read(reader.fileDescriptor, base, buffer.count)
+                        if count < 0 && errno == EINTR { continue }
+                        guard count >= 0 else { throw CocoaError(.fileReadUnknown) }
+                        if count == 0 { break }
+                        if count > maxBytes - result.bytes {
                             result.limitExceeded = true
                             process.stopMusicChild()
-                            return false
+                            break
                         }
-                        if let target { try target.write(contentsOf: chunk) }
-                        else { result.data.append(chunk) }
-                        result.bytes += chunk.count
-                        return true
+                        if let target {
+                            var offset = 0
+                            while offset < count {
+                                let written = Darwin.write(target.fileDescriptor, base + offset, count - offset)
+                                if written < 0 && errno == EINTR { continue }
+                                guard written > 0 else { throw CocoaError(.fileWriteUnknown) }
+                                offset += written
+                            }
+                        } else { result.data.append(base, count: count) }
+                        result.bytes += count
+                        if let progress, result.bytes >= nextSignal {
+                            let available = result.bytes
+                            // Short first fragment, then sparse updates for the rest of the track.
+                            let step = available < 128 * 1024 ? 8 : (available < 512 * 1024 ? 32 : 128)
+                            nextSignal = available + step * 1024
+                            DispatchQueue.main.async { progress(available) }
+                        }
                     }
-                    if !hasMore { break }
                 }
                 result.ok = !result.limitExceeded
                 try target?.close()
@@ -2228,22 +2322,22 @@ enum MusicTools {
     private static let fallbackAudio = "bestaudio[protocol=https]"
 
     static func downloadAudio(url: String, to file: URL, maxBytes: Int, forPlayback: Bool = false,
-                              preferDirect: Bool = false,
+                              preferDirect: Bool = false, progress: (@MainActor @Sendable (Int) -> Void)? = nil,
                               completion: @escaping @MainActor (ExtractorOutput) -> Void) throws -> Process {
         let preferredFormat = forPlayback ? playbackAudioFormat : aacAudio
         let format = preferDirect ? preferredFormat : preferredFormat + "/" + fallbackAudio
         let playbackOptions: [String]
         if preferDirect {
-            playbackOptions = ["--extractor-args", "youtube:skip=hls;player_client=visionos",
+            playbackOptions = ["--extractor-args", "youtube:skip=hls;player_client=visionos;webpage_skip=initial_data;player_skip=initial_data",
                                "--socket-timeout", "6", "--retries", "0", "--extractor-retries", "0"]
         } else {
-            playbackOptions = forPlayback ? ["--extractor-args", "youtube:skip=hls"] : []
+            playbackOptions = forPlayback ? ["--extractor-args", "youtube:skip=hls;webpage_skip=initial_data;player_skip=initial_data"] : []
         }
         let arguments = ytOptions + playbackOptions + [
             "--no-playlist", "--match-filter", "!is_live", "--max-filesize", "\(maxBytes)",
             "--format", format, "--output", "-", "--", url
         ]
-        return try startExtractor(arguments, to: file, maxBytes: maxBytes, completion: completion)
+        return try startExtractor(arguments, to: file, maxBytes: maxBytes, progress: progress, completion: completion)
     }
 
     @MainActor
@@ -2281,6 +2375,11 @@ enum MusicTools {
         process.arguments = arguments
         process.environment = ["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
                                "HOME": NSHomeDirectory(), "LANG": "en_US.UTF-8"]
+        if tool == "yt-dlp" {
+            // The optional JS helper inherits these flags only for this process.
+            // Avoid an aggressive heap cap that could break longer tracks.
+            process.environment?["DENO_V8_FLAGS"] = "--optimize-for-size,--max-semi-space-size=2"
+        }
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         return process
